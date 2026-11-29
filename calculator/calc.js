@@ -247,3 +247,126 @@ export function pretty(expr) {
   }
   return out.trim();
 }
+
+// ---------------------------------------------------------------------------
+// Keys, display text and remembering
+//
+// The calculator's whole state is one small object:
+//   expr  the sum so far, in canonical form
+//   done  true after "=" or after a written sum was read
+//   note  null, 'written' or 'unreadable' (what the pencil last did)
+//   raw   the text the pencil delivered
+// ---------------------------------------------------------------------------
+
+export function createState() {
+  return { expr: '', done: false, note: null, raw: '' };
+}
+
+// The answer of a finished sum as text, or null when it has no number.
+function answerOf(expr) {
+  const result = evaluate(expr);
+  return result.ok ? format(result.value) : null;
+}
+
+export function press(state, key) {
+  const { expr, done } = state.note === 'unreadable' ? createState() : state;
+  const next = (newExpr, newDone = false) => ({ expr: newExpr, done: newDone, note: null, raw: '' });
+  const ignore = () => next(expr, done);
+  const last = expr.slice(-1);
+  const currentNumber = expr.match(/[\d.]*$/)[0];
+
+  if (key === 'clear') return createState();
+  if (key === 'back') return next(expr.slice(0, -1));
+  if (key === '=') return evaluate(expr).ok ? next(expr, true) : ignore();
+
+  if (/^\d$/.test(key)) {
+    if (done) return next(key);
+    if (last === '%' || last === ')') return ignore();
+    if (currentNumber === '0') return next(expr.slice(0, -1) + key);
+    return next(expr + key);
+  }
+
+  if (key === '.') {
+    if (done) return next('0.');
+    if (last === '%' || last === ')') return ignore();
+    if (currentNumber.includes('.')) return ignore();
+    return next(expr + (currentNumber === '' ? '0.' : '.'));
+  }
+
+  if (key === '%' || '+-*/'.includes(key)) {
+    // After "=", carry on from the answer.
+    let base = expr;
+    if (done) {
+      const answer = answerOf(expr);
+      if (answer === null) return ignore();
+      base = answer;
+    }
+    base = base.replace(/\.$/, '');
+
+    if (key === '%') return /[\d)]$/.test(base) ? next(base + '%') : ignore();
+
+    if (/[+\-*/]$/.test(base)) {
+      // An operator after an operator replaces it.
+      const withoutOperator = base.replace(/[+\-*/]+$/, '');
+      if (withoutOperator === '') return key === '-' ? next('-') : ignore();
+      return next(withoutOperator + key);
+    }
+    if (base === '' || base.endsWith('(')) return key === '-' ? next(base + '-') : ignore();
+    return next(base + key);
+  }
+
+  return ignore();
+}
+
+// The pencil delivered some text.
+export function write(state, text) {
+  const expr = normalise(text);
+  if (expr === null) return { expr: '', done: false, note: 'unreadable', raw: text };
+  return { expr, done: true, note: 'written', raw: text };
+}
+
+// The answer to show for a sum that may still be unfinished: the answer of
+// the longest beginning of it that works out.
+function answerText(expr) {
+  let rest = expr;
+  for (;;) {
+    const result = evaluate(rest);
+    if (result.ok) return format(result.value);
+    if (result.error === 'divide-by-zero') return "Can't divide by 0";
+    if (result.error === 'too-large') return 'Too large';
+    if (rest === '') return '0';
+    rest = rest.slice(0, -1);
+  }
+}
+
+export function view(state) {
+  if (state.note === 'unreadable') {
+    const raw = state.raw.trim();
+    return {
+      label: "Couldn't read that",
+      line: raw.length > 40 ? `${raw.slice(0, 39)}…` : raw,
+      answer: '—',
+    };
+  }
+  let label = '';
+  if (state.note === 'written') label = 'Read from your writing';
+  else if (state.expr === '') label = 'Swipe to move, pinch to press';
+  return { label, line: pretty(state.expr), answer: answerText(state.expr) };
+}
+
+export function save(state) {
+  return JSON.stringify({ expr: state.expr, done: state.done });
+}
+
+// Anything damaged or unexpected gives an empty calculator.
+export function restore(json) {
+  try {
+    const data = JSON.parse(json);
+    if (data === null || typeof data !== 'object' || Array.isArray(data)) return createState();
+    if (typeof data.expr !== 'string' || typeof data.done !== 'boolean') return createState();
+    if (data.expr.length > 200 || !/^[\d.+\-*/%()e]*$/.test(data.expr)) return createState();
+    return { expr: data.expr, done: data.done && evaluate(data.expr).ok, note: null, raw: '' };
+  } catch {
+    return createState();
+  }
+}

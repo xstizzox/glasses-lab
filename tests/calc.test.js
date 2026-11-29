@@ -117,3 +117,87 @@ test('pretty', () => {
   assert.equal(pretty('240*'), '240 ×');
   assert.equal(pretty('1e+21+1'), '1e+21 + 1');
 });
+
+// --- Keys, display and remembering ------------------------------------------
+import { createState, press, write, view, save, restore } from '../calculator/calc.js';
+
+const run = (keys, from = createState()) => keys.reduce(press, from);
+
+test('typing a sum shows a live answer', () => {
+  const s = run(['2', '4', '0', '*', '1', '8', '%']);
+  assert.equal(s.expr, '240*18%');
+  assert.deepEqual(view(s), { label: '', line: '240 × 18 %', answer: '43.2' });
+});
+
+test('empty calculator shows the hint and zero', () => {
+  assert.deepEqual(view(createState()), { label: 'Swipe to move, pinch to press', line: '', answer: '0' });
+});
+
+test('an unfinished sum shows the answer so far', () => {
+  assert.equal(view(run(['2', '4', '0', '*'])).answer, '240');
+  assert.equal(view(run(['2', '+', '3', '*'])).answer, '5');
+  assert.equal(view(run(['-'])).answer, '0');
+});
+
+test('equals keeps the answer', () => {
+  const s = run(['2', '+', '3', '=']);
+  assert.equal(s.done, true);
+  assert.equal(run(['5'], s).expr, '5');
+  assert.equal(run(['+', '1'], s).expr, '5+1');
+  assert.equal(run(['%'], s).expr, '5%');
+  assert.equal(run(['.'], s).expr, '0.');
+  assert.deepEqual(run(['='], run(['2', '+'])), run(['2', '+']));
+});
+
+test('entry rules', () => {
+  assert.equal(run(['0', '5']).expr, '5');
+  assert.equal(run(['0', '.', '5']).expr, '0.5');
+  assert.equal(run(['.', '5']).expr, '0.5');
+  assert.equal(run(['1', '.', '2', '.']).expr, '1.2');
+  assert.equal(run(['5', '+', '*']).expr, '5*');
+  assert.equal(run(['5', '.', '+']).expr, '5+');
+  assert.equal(run(['%']).expr, '');
+  assert.equal(run(['*']).expr, '');
+  assert.equal(run(['-', '5']).expr, '-5');
+  assert.equal(run(['5', '%', '7']).expr, '5%');
+  assert.equal(run(['5', '%', '%']).expr, '5%');
+  assert.equal(run(['5', '+', '0', '0', '7']).expr, '5+7');
+});
+
+test('back and clear', () => {
+  assert.equal(run(['1', '2', 'back']).expr, '1');
+  assert.equal(run(['back']).expr, '');
+  assert.deepEqual(run(['1', '2', 'clear']), createState());
+  const s = run(['2', '+', '3', '=', 'back']);
+  assert.equal(s.expr, '2+');
+  assert.equal(s.done, false);
+});
+
+test('messages in place of the answer', () => {
+  assert.equal(view(run(['5', '/', '0'])).answer, "Can't divide by 0");
+  assert.equal(view({ ...createState(), expr: '9e+307*100' }).answer, 'Too large');
+});
+
+test('writing a sum', () => {
+  const s = write(createState(), '12,5 + 3');
+  assert.deepEqual(s, { expr: '12.5+3', done: true, note: 'written', raw: '12,5 + 3' });
+  assert.deepEqual(view(s), { label: 'Read from your writing', line: '12.5 + 3', answer: '15.5' });
+  assert.equal(run(['*', '2'], s).expr, '15.5*2');
+  assert.equal(run(['*', '2'], s).note, null);
+});
+
+test('unreadable writing calculates nothing and the next key starts fresh', () => {
+  const s = write(run(['7', '+', '1']), 'hello there');
+  assert.deepEqual(s, { expr: '', done: false, note: 'unreadable', raw: 'hello there' });
+  assert.deepEqual(view(s), { label: "Couldn't read that", line: 'hello there', answer: '—' });
+  assert.deepEqual(run(['7'], s), { expr: '7', done: false, note: null, raw: '' });
+  assert.equal(view(write(createState(), 'x'.repeat(80))).line.length <= 40, true);
+});
+
+test('remembering survives damage', () => {
+  const s = run(['2', '+', '3', '=']);
+  assert.deepEqual(restore(save(s)), { expr: '2+3', done: true, note: null, raw: '' });
+  for (const bad of [null, '', 'not json', '{}', '{"expr":5}', '{"expr":"2+abc","done":false}', '[1,2]', '{"expr":"2+","done":"yes"}'])
+    assert.deepEqual(restore(bad), createState(), String(bad));
+  assert.deepEqual(restore('{"expr":"2+","done":false}'), { expr: '2+', done: false, note: null, raw: '' });
+});
