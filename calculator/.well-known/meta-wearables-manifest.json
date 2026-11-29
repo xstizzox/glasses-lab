@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Calculator",
+  "description": "A calculator for the glasses: swipe and pinch on a keypad, or write or say the sum.",
+  "appearance": {
+    "icon": { "src": "icon.png", "type": "monochrome" },
+    "theme_color": "#7CFFCB"
+  }
+}

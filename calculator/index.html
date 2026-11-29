@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculator</title>
+<meta name="application-name" content="Calculator">
+<meta name="description" content="A calculator for Meta Ray-Ban Display: swipe and pinch on a keypad, or write or say the sum.">
+<meta name="mrbd-web-app-capable" content="yes">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  /* The display adds light: black stays see-through, bright pixels show. */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { block-size: 100%; margin: 0; }
+  html { font-size: clamp(16px, 4vmin, 24px); }
+  body {
+    background: #000;
+    color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.2;
+    display: grid;
+    place-items: center;
+  }
+  p { margin: 0; }
+
+  #app {
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: 600px;
+    max-block-size: 600px;
+    padding: 1rem;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+
+  /* Top: a small note, the sum as understood, and the answer. */
+  .display { display: grid; gap: 0.08rem; min-inline-size: 0; }
+  #label, #line, #answer {
+    display: flex;
+    justify-content: flex-end; /* a sum too long for the line loses its beginning, not its end */
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  #label { font-size: 0.83rem; min-block-size: 1.2em; color: rgba(255, 255, 255, 0.72); }
+  #label.note { color: #7cffcb; }
+  #line { font-size: 1.08rem; min-block-size: 1.2em; color: rgba(255, 255, 255, 0.72); font-variant-numeric: tabular-nums; }
+  #answer {
+    block-size: 3.33rem;
+    align-items: flex-end;
+    font-size: 3.17rem;
+    font-weight: 700;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+  #answer.s2 { font-size: 2.3rem; }
+  #answer.s3 { font-size: 1.7rem; }
+  #answer.s4 { font-size: 1.4rem; }
+
+  /* Keypad: four columns, five rows. */
+  #pad {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(5, minmax(0, 1fr));
+    gap: 0.42rem;
+    min-block-size: 0;
+  }
+  #pad button, #pencil {
+    inline-size: 100%;
+    block-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: 0;
+    font: inherit;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #fff;
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    border-radius: 0.67rem;
+    cursor: pointer;
+  }
+  #pad button { display: grid; place-items: center; }
+  #pad .op { font-size: 1.33rem; color: #7cffcb; border-color: rgba(124, 255, 203, 0.55); }
+  #pad .quiet, #pencil { font-size: 1.08rem; border-color: rgba(255, 255, 255, 0.4); }
+  #pad .equals { font-size: 1.42rem; font-weight: 700; color: #000; background-color: #7cffcb; border-color: #7cffcb; }
+  #pad svg { inline-size: 1.4rem; block-size: 1.4rem; }
+
+  /* The pencil is a real text field, so selecting it opens the glasses' own
+     writing and dictation panel. It looks like a key and hides its own text. */
+  #pencil {
+    color: transparent;
+    caret-color: transparent;
+    text-align: center;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l1-4L16 5l3 3L8 19l-4 1z'/%3E%3Cpath d='M14 7l3 3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 1.35rem;
+  }
+  #pencil::selection { background: transparent; }
+
+  /* No pointer on the glasses, so the highlighted key must always be obvious. */
+  #pad button:focus, #pad button:focus-visible, #pencil:focus, #pencil:focus-visible {
+    outline: 4px solid #fff;
+    outline-offset: 3px;
+  }
+  #pad button:active { background-color: rgba(255, 255, 255, 0.28); }
+  #pad .equals:active { background-color: #c4ffe7; }
+</style>
+</head>
+<body>
+<main id="app">
+  <section class="display" aria-live="polite">
+    <p id="label"></p>
+    <p id="line"></p>
+    <p id="answer">0</p>
+  </section>
+
+  <section id="pad" aria-label="Keys">
+    <button type="button" class="quiet" data-key="clear" aria-label="Clear">C</button>
+    <button type="button" class="quiet" data-key="back" aria-label="Delete last">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M17 9l-5 6"/><path d="M12 9l5 6"/></svg>
+    </button>
+    <button type="button" class="op" data-key="%" aria-label="Percent">%</button>
+    <button type="button" class="op" data-key="/" aria-label="Divide">÷</button>
+
+    <button type="button" data-key="7">7</button>
+    <button type="button" data-key="8">8</button>
+    <button type="button" data-key="9">9</button>
+    <button type="button" class="op" data-key="*" aria-label="Multiply">×</button>
+
+    <button type="button" data-key="4">4</button>
+    <button type="button" data-key="5">5</button>
+    <button type="button" data-key="6">6</button>
+    <button type="button" class="op" data-key="-" aria-label="Minus">−</button>
+
+    <button type="button" data-key="1">1</button>
+    <button type="button" data-key="2">2</button>
+    <button type="button" data-key="3">3</button>
+    <button type="button" class="op" data-key="+" aria-label="Plus">+</button>
+
+    <input id="pencil" type="text" aria-label="Write or say the sum" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button type="button" data-key="0">0</button>
+    <button type="button" data-key="." aria-label="Decimal point">.</button>
+    <button type="button" class="equals" data-key="=" aria-label="Equals">=</button>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
