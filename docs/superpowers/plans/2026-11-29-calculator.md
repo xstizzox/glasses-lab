@@ -118,12 +118,12 @@ test('format', () => {
 
 - [ ] **Step 2: Run to see them fail**
 
-Run: `node --test tests/`
+Run: `node --test tests/*.test.js`
 Expected: FAIL, cannot find `../calculator/calc.js`
 
 - [ ] **Step 3: Implement `evaluate` and `format` in `calculator/calc.js`**
 
-`package.json`: `{ "private": true, "type": "module", "scripts": { "test": "node --test tests/", "check": "node tests/check-calculator.mjs" }, "devDependencies": { "puppeteer-core": "^24" } }`.
+`package.json`: `{ "private": true, "type": "module", "scripts": { "test": "node --test tests/*.test.js", "check": "node tests/check-calculator.mjs" }, "devDependencies": { "puppeteer-core": "^24" } }`.
 
 Recursive descent over the canonical string. The percent rule is the part the signature does not determine:
 
@@ -143,7 +143,7 @@ primary := number | '(' sum ')'
 
 - [ ] **Step 4: Run to see them pass**
 
-Run: `node --test tests/`
+Run: `node --test tests/*.test.js`
 Expected: all tests pass
 
 - [ ] **Step 5: Commit**
@@ -237,7 +237,7 @@ test('pretty', () => {
 
 - [ ] **Step 2: Run to see them fail**
 
-Run: `node --test tests/`
+Run: `node --test tests/*.test.js`
 Expected: FAIL, `normalise` is not exported
 
 - [ ] **Step 3: Implement `normalise` and `pretty`**
@@ -262,7 +262,7 @@ Update the spec's two lines (decimal mark; spoken words) to match Review Focus 1
 
 - [ ] **Step 4: Run to see them pass**
 
-Run: `node --test tests/`
+Run: `node --test tests/*.test.js`
 Expected: all tests pass
 
 - [ ] **Step 5: Commit**
@@ -379,7 +379,7 @@ test('remembering survives damage', () => {
 
 - [ ] **Step 2: Run to see them fail**
 
-Run: `node --test tests/`
+Run: `node --test tests/*.test.js`
 Expected: FAIL, `createState` is not exported
 
 - [ ] **Step 3: Implement the state functions**
@@ -399,7 +399,7 @@ Rules the tests do not fully determine:
 
 - [ ] **Step 4: Run to see them pass**
 
-Run: `node --test tests/`
+Run: `node --test tests/*.test.js`
 Expected: all tests pass
 
 - [ ] **Step 5: Commit**
@@ -464,7 +464,7 @@ Manifest: `{ "version": 1, "name": "Calculator", "description": "...", "appearan
 
 - [ ] **Step 4: Run to see it pass, and look at it**
 
-Run: `node --test tests/ && node tests/check-calculator.mjs /tmp/calc-shots`
+Run: `node --test tests/*.test.js && node tests/check-calculator.mjs /tmp/calc-shots`
 Expected: every line `PASS`. Open the screenshots and compare with the sketch.
 
 - [ ] **Step 5: Commit**
@@ -482,7 +482,7 @@ git commit -m "Calculator: page, pencil field, icon and manifest"
 - Modify: `README.md`
 
 - [ ] **Step 1:** Add the calculator to `README.md`: what it is, its address, how to run `npm test` and `npm run check`.
-- [ ] **Step 2:** Run `node --test tests/ && node tests/check-calculator.mjs`. Expected: all pass.
+- [ ] **Step 2:** Run `node --test tests/*.test.js && node tests/check-calculator.mjs`. Expected: all pass.
 - [ ] **Step 3:** Commit and push `main`.
 - [ ] **Step 4:** After about a minute, fetch `https://xstizzox.github.io/glasses-lab/calculator/`, `calc.js`, `app.js` and the manifest. Expected: status 200 each, the script files served as JavaScript, the test page at the root still answering.
 - [ ] **Step 5:** Update the project note `claude/meta-display-glasses-app.md` with the address, what was built and what to test on the glasses.
