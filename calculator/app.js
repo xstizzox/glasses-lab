@@ -2,6 +2,7 @@
 // this file only listens to the keys and the pencil and updates the display.
 
 import { createState, press, write, view, save, restore } from './calc.js';
+import { wrapTarget } from './nav.js';
 
 // All pages under this address share one storage area, so the entry carries
 // the app's name.
@@ -53,6 +54,17 @@ function update(next) {
 pad.addEventListener('click', (event) => {
   const key = event.target.closest('button[data-key]');
   if (key) update(press(state, key.dataset.key));
+});
+
+// Edges. The browser moves the highlight between keys on its own; this only
+// steps in when a swipe would run off the keypad, and wraps to the other side.
+const COLUMNS = 4;
+pad.addEventListener('keydown', (event) => {
+  const controls = [...pad.querySelectorAll('button, input')];
+  const target = wrapTarget(controls.indexOf(event.target), event.key, COLUMNS, controls.length);
+  if (target === null) return;
+  event.preventDefault(); // replace the browser's own move for this one swipe
+  controls[target].focus();
 });
 
 // Pencil. The glasses' writing and dictation panel fills the field and then

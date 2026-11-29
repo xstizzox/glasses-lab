@@ -206,6 +206,40 @@ if (response.status() === 200) {
     background: getComputedStyle(document.body).backgroundColor,
   }));
   check('12 head tags and black background', head.capable === 'yes' && head.name === 'Calculator' && head.description && head.viewport === 'width=device-width, initial-scale=1' && head.background === 'rgb(0, 0, 0)', JSON.stringify(head));
+
+  // 14. At an edge, one more swipe wraps to the opposite side
+  await page.reload({ waitUntil: 'load' });
+  const wraps = [];
+  const step = async (key, want) => {
+    await page.keyboard.press(key);
+    const got = await active();
+    if (got !== want) wraps.push(`${key}: wanted ${want}, got ${got}`);
+  };
+  await goTo('4');
+  await step('ArrowLeft', '-');
+  await step('ArrowRight', '4');
+  await goTo('back');
+  await step('ArrowUp', '0');
+  await step('ArrowDown', 'back');
+  await goTo('pencil');
+  await step('ArrowLeft', '=');
+  await step('ArrowRight', 'pencil');
+  await step('ArrowDown', 'clear');
+  await step('ArrowUp', 'pencil');
+  check('14 edges wrap around', wraps.length === 0, wraps.join('; '));
+  const inner = [];
+  await goTo('5');
+  for (const [key, want] of [['ArrowRight', '6'], ['ArrowLeft', '5'], ['ArrowUp', '8'], ['ArrowDown', '5']]) {
+    await page.keyboard.press(key);
+    const got = await active();
+    if (got !== want) inner.push(`${key}: wanted ${want}, got ${got}`);
+  }
+  check('14 away from the edges a swipe still moves one key', inner.length === 0, inner.join('; '));
+  await tap('4');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await tap('1');
+  check('14 wrapping then selecting presses the right key', (await text('line')).endsWith('4 − 1'), await text('line'));
 }
 
 // 13. Nothing went wrong along the way

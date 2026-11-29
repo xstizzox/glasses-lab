@@ -62,6 +62,7 @@ One screen, as in the sketch.
 - Digits white, operators green, "=" the one solid green key, quieter outline for C, ⌫ and ✎.
 - The highlighted key has a white ring. The highlight starts on 5 and stays on the key just pressed.
 - First open shows the hint "Swipe to move, pinch to press" where the sum line goes.
+- At an edge of the keypad, one more swipe wraps to the opposite side of the same row or column: left from 4 lands on −, up from ⌫ lands on 0. Asked for by Riccardo on 2026-11-29 after trying the first version on the glasses. The browser still moves the highlight everywhere else; a listener on the keypad only (not page-wide) takes over for the swipe that would run off the edge.
 
 ### Keys
 
