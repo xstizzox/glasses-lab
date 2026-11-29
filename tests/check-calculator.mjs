@@ -19,21 +19,39 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
 };
+// Served under /glasses-lab/ so that addresses look as they do on GitHub Pages.
+const MOUNT = '/glasses-lab';
+const requests = []; // every path asked for, in order
+let hanging = false; // true: answers arrive only after 8 seconds
 const server = http
   .createServer((req, res) => {
     let urlPath = decodeURIComponent(req.url.split('?')[0]);
-    if (urlPath.endsWith('/')) urlPath += 'index.html';
-    const file = path.join(root, urlPath);
-    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-      res.writeHead(404);
-      res.end('not found');
-      return;
-    }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
-    fs.createReadStream(file).pipe(res);
+    requests.push(urlPath.replace(MOUNT, ''));
+    const answer = () => {
+      if (res.destroyed) return;
+      if (urlPath.endsWith('/__blank')) {
+        // An empty page on the same address, for preparing the browser before the first visit.
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<!doctype html><link rel="icon" href="data:,"><title>blank</title>');
+        return;
+      }
+      if (!urlPath.startsWith(`${MOUNT}/`)) { res.writeHead(404); res.end('not found'); return; }
+      let inside = urlPath.slice(MOUNT.length);
+      if (inside.endsWith('/')) inside += 'index.html';
+      const file = path.join(root, inside);
+      if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+        res.writeHead(404);
+        res.end('not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+      fs.createReadStream(file).pipe(res);
+    };
+    if (hanging) setTimeout(answer, 8000).unref();
+    else answer();
   })
   .listen(0);
-const base = `http://127.0.0.1:${server.address().port}/calculator/`;
+const base = `http://127.0.0.1:${server.address().port}${MOUNT}/calculator/`;
 
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
@@ -72,7 +90,9 @@ const where = (name) => {
 
 // Move the highlight with arrow keys only, the way a thumb swipe does.
 async function goTo(target) {
-  const [fromRow, fromCol] = where(await active());
+  const current = await active();
+  if (!GRID.flat().includes(current)) return false; // the page is not showing the keypad
+  const [fromRow, fromCol] = where(current);
   const [toRow, toCol] = where(target);
   for (let i = 0; i < Math.abs(toRow - fromRow); i += 1) await page.keyboard.press(toRow > fromRow ? 'ArrowDown' : 'ArrowUp');
   for (let i = 0; i < Math.abs(toCol - fromCol); i += 1) await page.keyboard.press(toCol > fromCol ? 'ArrowRight' : 'ArrowLeft');
@@ -88,6 +108,10 @@ async function writeText(value, event) {
   await page.keyboard.type(value);
   if (event === 'change') await page.evaluate(() => document.getElementById('pencil').dispatchEvent(new Event('change', { bubbles: true })));
 }
+
+// Before the first visit: an old cache of this app and a cache of some other app on the same address.
+await page.goto(`${base}__blank`);
+await page.evaluate(async () => { await caches.open('calculator-v0'); await caches.open('pet-v1'); });
 
 const response = await page.goto(base, { waitUntil: 'load' });
 check('page loads', response.status() === 200, String(response.status()));
@@ -240,12 +264,58 @@ if (response.status() === 200) {
   await page.keyboard.press('Enter');
   await tap('1');
   check('14 wrapping then selecting presses the right key', (await text('line')).endsWith('4 − 1'), await text('line'));
-}
 
-// 13. Nothing went wrong along the way
-check('13 no page errors or failed requests', problems.length === 0, problems.join(' | '));
+  // 15. Works without a connection
+  const helper = await page.evaluate(async () => {
+    if (!('serviceWorker' in navigator)) return { supported: false };
+    const registration = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 5000))]);
+    if (!registration) return { supported: true, ready: false, names: await caches.keys() };
+    for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i += 1) await new Promise((r) => setTimeout(r, 100));
+    const names = await caches.keys();
+    const saved = names.includes('calculator-v1')
+      ? (await (await caches.open('calculator-v1')).keys()).map((r) => new URL(r.url).pathname.replace(/^.*\/calculator\//, '')).sort()
+      : [];
+    return { supported: true, ready: true, scope: new URL(registration.scope).pathname, controlled: Boolean(navigator.serviceWorker.controller), names, saved };
+  });
+  check('15 the offline helper covers the calculator and nothing else', helper.ready === true && helper.scope === `${MOUNT}/calculator/` && helper.controlled === true, JSON.stringify(helper));
+  check('15 the app files are saved on the device', ['', 'app.js', 'calc.js', 'favicon.png', 'icon.png', 'index.html', 'nav.js'].every((f) => (helper.saved || []).includes(f)), JSON.stringify(helper.saved));
+  check('15 an old calculator cache is cleared, another app\'s cache is left alone', (helper.names || []).includes('calculator-v1') && !(helper.names || []).includes('calculator-v0') && (helper.names || []).includes('pet-v1'), JSON.stringify(helper.names));
+
+  requests.length = 0;
+  await page.reload({ waitUntil: 'load' });
+  check('15 online, the newest files are still asked for', ['/calculator/', '/calculator/app.js', '/calculator/calc.js', '/calculator/nav.js'].every((u) => requests.includes(u)), requests.join(' '));
+
+  // 13. Nothing went wrong along the way (checked before the connection is cut on purpose)
+  check('13 no page errors or failed requests', problems.length === 0, problems.join(' | '));
+  const errorsOffline = [];
+  page.on('pageerror', (e) => errorsOffline.push(e.message));
+
+  await tap('clear');
+  await tap('7');
+  hanging = true;
+  let started = Date.now();
+  await page.reload({ waitUntil: 'load', timeout: 20000 }).catch(() => {});
+  const hangingTook = Date.now() - started;
+  hanging = false;
+  check('15 on a hanging connection it opens from the saved copy within a few seconds', hangingTook < 6000 && (await text('line')) === '7', `${hangingTook} ms, line ${await text('line')}`);
+
+  await new Promise((done) => { server.close(done); server.closeAllConnections(); });
+  started = Date.now();
+  await page.reload({ waitUntil: 'load', timeout: 20000 }).catch(() => {});
+  const offlineTook = Date.now() - started;
+  const reopened = (await text('line')) === '7';
+  await tap('+');
+  await tap('3');
+  check('15 with no connection it opens, remembers the sum and calculates', reopened && (await text('line')) === '7 + 3' && (await text('answer')) === '10' && offlineTook < 3000, `${offlineTook} ms, ${await text('line')} = ${await text('answer')}`);
+  await goTo('4');
+  await page.keyboard.press('ArrowLeft');
+  check('15 with no connection the keypad still wraps', (await active()) === '-', await active());
+  check('15 no page errors without a connection', errorsOffline.length === 0, errorsOffline.join(' | '));
+} else {
+  check('13 no page errors or failed requests', problems.length === 0, problems.join(' | '));
+}
 
 console.log(results.join('\n'));
 await browser.close();
-server.close();
+if (server.listening) { server.close(); server.closeAllConnections(); }
 process.exit(results.some((r) => r.startsWith('FAIL')) ? 1 : 0);

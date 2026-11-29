@@ -16,7 +16,8 @@ Developer mode must be on in the Meta AI app. Then: App Settings, Apps, Web Apps
 - `calculator/calc.js` holds all the reading and calculating, with no access to the page.
 - `calculator/app.js` connects it to the keys, the pencil field and the display.
 - `calculator/nav.js` makes the highlight wrap around at the edges of the keypad.
-- The current sum is remembered on the glasses only, under the name `calculator:state`. Nothing is sent anywhere.
+- `calculator/sw.js` keeps a copy of the app on the glasses so it opens without a connection. Online it always asks for the newest files first.
+- The current sum is remembered on the glasses only, under the name `calculator:state`. Nothing is sent anywhere; the only network requests are for the app's own files.
 - Design: `docs/superpowers/specs/2026-11-29-calculator-design.md`
 
 ## Tests

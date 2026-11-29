@@ -86,3 +86,9 @@ pencil.addEventListener('input', () => {
 
 render();
 document.querySelector('button[data-key="5"]').focus();
+
+// Offline. A helper keeps a copy of the app on the device so it also opens
+// with no connection. Without it the calculator still works, only online.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

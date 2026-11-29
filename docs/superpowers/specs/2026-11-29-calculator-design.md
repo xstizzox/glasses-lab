@@ -103,9 +103,19 @@ The current sum is kept on the glasses and restored when the app is reopened. Ag
 - All pages under `xstizzox.github.io` share one storage area, so the calculator's entry gets a name of its own (starting with `calculator:`) to avoid collisions with the test page or later apps.
 - If storing fails, the app carries on without it.
 
+### Without a connection
+
+Added on 2026-11-29 at Riccardo's request, after he named "no internet" and "discreet" as the reasons to have a calculator when Meta AI can already do sums.
+
+- A helper script (`calculator/sw.js`, a service worker) is installed the first time the app is opened with a connection. It keeps a copy of the app's files on the glasses.
+- With a connection the newest files are always asked for first, so an update arrives on the next start.
+- With no connection, the saved copy opens. If the connection hangs, the saved copy is used after about 2.5 seconds.
+- The keypad and the remembered sum work fully without a connection. Writing and speaking go through the glasses' own panel and may need a connection; that is outside the app.
+- The saved copy is named `calculator-v1`. Other apps on the same address keep their own.
+
 ### Not used
 
-Drag, motion sensors, sound, network requests.
+Drag, motion sensors, sound. The only network requests are for the app's own files.
 
 ## Testing
 
