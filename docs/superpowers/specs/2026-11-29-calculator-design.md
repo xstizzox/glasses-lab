@@ -92,7 +92,11 @@ One screen, as in the sketch.
 
 ### Remembering
 
-The current sum is kept on the glasses and restored when the app is reopened. If storing fails, the app carries on without it. **(Claude's call)**
+The current sum is kept on the glasses and restored when the app is reopened. Agreed with Riccardo on 2026-11-29.
+
+- It is stored only in the browser on that pair of glasses. Nothing is sent anywhere; the app has no server. Other people's glasses keep their own sums.
+- All pages under `xstizzox.github.io` share one storage area, so the calculator's entry gets a name of its own (starting with `calculator:`) to avoid collisions with the test page or later apps.
+- If storing fails, the app carries on without it.
 
 ### Not used
 
