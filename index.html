@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glasses Lab</title>
+<meta name="application-name" content="Glasses Lab">
+<meta name="description" content="First test page for Meta Ray-Ban Display: checks the display, gesture navigation and a few device features.">
+<meta name="mrbd-web-app-capable" content="yes">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  /* The display adds light: black stays see-through, bright pixels show. */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { block-size: 100%; margin: 0; }
+  html { font-size: clamp(16px, 4vmin, 24px); }
+  body {
+    background: #000;
+    color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.25;
+    display: grid;
+    place-items: center;
+  }
+  #app {
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: 600px;
+    max-block-size: 600px;
+    padding: 1.5rem;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 1rem;
+  }
+  h1 { margin: 0; font-size: 2.4rem; font-weight: 700; letter-spacing: -0.01em; }
+  p { margin: 0; }
+  #meta { margin-block-start: 0.2rem; color: #7cffcb; font-variant-numeric: tabular-nums; }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 1rem;
+    min-block-size: 0;
+  }
+  button {
+    font: inherit;
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    border-radius: 1rem;
+    padding: 0.5rem;
+    min-block-size: 0;
+    cursor: pointer;
+  }
+  button b { display: block; font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+  /* No pointer on the glasses, so the focused button must always be obvious. */
+  button:focus, button:focus-visible {
+    color: #7cffcb;
+    border-color: currentColor;
+    background: rgba(124, 255, 203, 0.2);
+    outline: 4px solid currentColor;
+    outline-offset: 4px;
+  }
+  button:active { background: rgba(124, 255, 203, 0.4); }
+  footer { display: grid; gap: 0.2rem; min-block-size: 3.6rem; }
+  #last { color: rgba(255, 255, 255, 0.75); font-size: 0.85rem; }
+  #out { font-weight: 600; }
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <h1>It works.</h1>
+    <p id="meta">&nbsp;</p>
+  </header>
+
+  <section class="grid" aria-label="Tests">
+    <button id="count" type="button">Select count <b>0</b></button>
+    <button id="battery" type="button">Battery</button>
+    <button id="speak" type="button">Speak</button>
+    <button id="tilt" type="button">Head tilt</button>
+  </section>
+
+  <footer>
+    <p id="last">No input yet</p>
+    <p id="out" role="status">Move between the buttons, then select one.</p>
+  </footer>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const out = (msg) => { $('out').textContent = msg; };
+
+  // Live line: the size the page really gets, and a clock to prove the script runs.
+  function tick() {
+    const time = new Date().toLocaleTimeString([], { hour12: false });
+    $('meta').textContent = innerWidth + ' × ' + innerHeight + ' · ' + time;
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // Show every key the gestures send. It only watches; the browser still moves focus itself.
+  let inputs = 0;
+  addEventListener('keydown', (e) => {
+    inputs += 1;
+    $('last').textContent = 'Last input: ' + e.key + ' (' + inputs + ' so far)';
+  });
+  addEventListener('pointerdown', () => {
+    inputs += 1;
+    $('last').textContent = 'Last input: pointer (' + inputs + ' so far)';
+  });
+
+  // 1. Does select fire, and only once?
+  let count = 0;
+  $('count').addEventListener('click', () => {
+    count += 1;
+    $('count').querySelector('b').textContent = count;
+    out('Select works.');
+  });
+
+  // 2. Can the page read the glasses' battery?
+  $('battery').addEventListener('click', async () => {
+    if (!navigator.getBattery) { out('Battery: not available here.'); return; }
+    try {
+      const b = await navigator.getBattery();
+      out('Battery: ' + Math.round(b.level * 100) + '%' + (b.charging ? ', charging' : ''));
+    } catch (err) {
+      out('Battery: blocked.');
+    }
+  });
+
+  // 3. Can the page talk through the speaker?
+  $('speak').addEventListener('click', () => {
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+      out('Speech: not available here.');
+      return;
+    }
+    const line = new SpeechSynthesisUtterance('Hello from your own app.');
+    line.onend = () => out('Speech: done.');
+    line.onerror = (e) => out('Speech: failed (' + (e.error || 'unknown') + ').');
+    speechSynthesis.cancel();
+    speechSynthesis.speak(line);
+    out('Speech: speaking…');
+  });
+
+  // 4. Can the page feel head movement? Select again to stop.
+  let tiltOn = false;
+  let lastTilt = 0;
+  function onTilt(e) {
+    const now = Date.now();
+    if (now - lastTilt < 200) return;
+    lastTilt = now;
+    if (e.beta == null || e.gamma == null) { out('Tilt: no data yet.'); return; }
+    out('Tilt: up/down ' + Math.round(e.beta) + '°, sideways ' + Math.round(e.gamma) + '°');
+  }
+  $('tilt').addEventListener('click', async () => {
+    if (tiltOn) {
+      removeEventListener('deviceorientation', onTilt);
+      tiltOn = false;
+      out('Tilt: off.');
+      return;
+    }
+    if (!('DeviceOrientationEvent' in window)) { out('Tilt: not available here.'); return; }
+    try {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const answer = await DeviceOrientationEvent.requestPermission();
+        if (answer !== 'granted') { out('Tilt: permission refused.'); return; }
+      }
+      addEventListener('deviceorientation', onTilt);
+      tiltOn = true;
+      out('Tilt: waiting for data…');
+    } catch (err) {
+      out('Tilt: blocked.');
+    }
+  });
+
+  // Give the gestures a starting point.
+  $('count').focus();
+</script>
+</body>
+</html>

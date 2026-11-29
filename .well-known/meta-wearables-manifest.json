@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Glasses Lab",
+  "description": "First test page: display, gesture navigation and a few device features.",
+  "appearance": {
+    "icon": { "src": "icon.png", "type": "monochrome" },
+    "theme_color": "#7CFFCB"
+  }
+}
