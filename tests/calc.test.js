@@ -201,3 +201,12 @@ test('remembering survives damage', () => {
     assert.deepEqual(restore(bad), createState(), String(bad));
   assert.deepEqual(restore('{"expr":"2+","done":false}'), { expr: '2+', done: false, note: null, raw: '' });
 });
+
+// --- Found in the final review ----------------------------------------------
+test('dictation habits: percent sign with "of", and a full stop at the end', () => {
+  assert.equal(normalise('18% of 240'), '18%*240');
+  assert.equal(normalise('20 % of 50'), '20%*50');
+  assert.equal(normalise('Two plus two.'), '2+2');
+  assert.equal(normalise('12.5 + 3.'), '12.5+3');
+  assert.equal(normalise('What’s 15 percent of 80?'), '15%*80');
+});

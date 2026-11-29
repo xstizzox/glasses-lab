@@ -185,7 +185,7 @@ export function normalise(text) {
   let before;
   do {
     before = s;
-    s = s.replace(/\s*(?:=|\?|\bequals|\bis)\s*$/, '');
+    s = s.replace(/\s*(?:=|\?|\.|!|\bequals|\bis)\s*$/, '');
   } while (s !== before);
 
   s = numberWordsToDigits(s);
@@ -199,7 +199,8 @@ export function normalise(text) {
     .replace(/\bplus\b/g, '+')
     .replace(/\bminus\b/g, '-')
     .replace(/\bover\b/g, '/')
-    .replace(/(\d)\s*\bpoint\b\s*(\d)/g, '$1.$2');
+    .replace(/(\d)\s*\bpoint\b\s*(\d)/g, '$1.$2')
+    .replace(/%\s*of\b/g, '%*'); // dictation writes "18% of 240"
 
   s = s
     .replace(/[×·]/g, '*')

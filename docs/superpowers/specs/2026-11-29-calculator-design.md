@@ -91,7 +91,7 @@ One screen, as in the sketch.
     - a comma is the decimal mark (`12,5`, `0,125`), except in the shape `1,000` or `12,345` (one to three digits, a comma, exactly three digits), which is read as thousands. English dictation writes one thousand as `1,000`, and reading that as 1 would be a silent wrong answer;
     - with both marks in one number, the last one is the decimal mark and the other separates thousands: `1.000,50` and `1,000.50` are both 1000.50;
     - the same mark more than once separates thousands: `1.000.000` is one million.
-- Accepted when said, English only in this version: "plus", "minus", "times", "multiplied by", "divided by", "over", "percent", "percent of", "point". Numbers spoken as words are read from zero to ninety-nine ("two plus two", "twenty-one"), because dictation often spells small numbers out. A leading "what is" and a trailing "equals" or question mark are ignored. **(Claude's call on the word list)**
+- Accepted when said, English only in this version: "plus", "minus", "times", "multiplied by", "divided by", "over", "percent", "percent of", "point". Numbers spoken as words are read from zero to ninety-nine ("two plus two", "twenty-one"), because dictation often spells small numbers out. "18% of 240" is read like "18 percent of 240". A leading "what is" and a trailing "equals", question mark or full stop are ignored. **(Claude's call on the word list)**
 - If the text cannot be understood, the app shows the text it received and "Couldn't read that". Nothing is calculated. The keys still work, and the next key press starts fresh. **(Claude's call)**
 
 ### Remembering

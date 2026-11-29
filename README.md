@@ -1,7 +1,30 @@
 # glasses-lab
 
-Test pages for Meta Ray-Ban Display glasses.
+Small web apps for Meta Ray-Ban Display glasses, served with GitHub Pages.
 
-`index.html` is a first check that a web app loads on the glasses: it shows the real display size, a running clock, the last gesture received, and four buttons (select counter, battery, speak, head tilt).
+| App | Address | What it is |
+|---|---|---|
+| Glasses Lab | https://xstizzox.github.io/glasses-lab/ | First test page: display size, clock, last gesture, and four buttons (select counter, battery, speak, head tilt). |
+| Calculator | https://xstizzox.github.io/glasses-lab/calculator/ | A calculator with a swipe-and-pinch keypad and a pencil key for writing or saying the sum. |
 
-Served with GitHub Pages. To load it on the glasses: Meta AI app, App Settings, Apps, Web Apps, Connect Web App, then enter the Pages address of this repository.
+## Loading an app on the glasses
+
+Developer mode must be on in the Meta AI app. Then: App Settings, Apps, Web Apps, Connect Web App, and enter the address. The app appears at the bottom of the app grid on the glasses. After an update, use Restart in the app's menu.
+
+## Calculator
+
+- `calculator/calc.js` holds all the reading and calculating, with no access to the page.
+- `calculator/app.js` connects it to the keys, the pencil field and the display.
+- The current sum is remembered on the glasses only, under the name `calculator:state`. Nothing is sent anywhere.
+- Design: `docs/superpowers/specs/2026-11-29-calculator-design.md`
+
+## Tests
+
+```
+npm install
+npm test          # the calculating logic
+npm run check     # the page in headless Chrome at 600 x 600, moved by arrow keys
+npm run verify    # both
+```
+
+`npm run check` needs Chrome; set `CHROME_PATH` if it is not at `/usr/bin/google-chrome`.
