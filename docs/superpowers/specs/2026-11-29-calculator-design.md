@@ -86,8 +86,12 @@ One screen, as in the sketch.
 - Accepted when written:
   - digits, spaces
   - `+`; `-` or `−`; `x`, `X`, `*`, `×` or `·`; `/`, `÷` or `:`; `%`; brackets
-  - a point or a comma as the decimal mark. If both appear in one number, the last one is the decimal mark and the other is ignored as a thousands separator. **(Claude's call)**
-- Accepted when said, English only in this version: "plus", "minus", "times", "multiplied by", "divided by", "over", "percent", "percent of", "point". **(Claude's call on the word list)**
+  - a point or a comma as the decimal mark, with these rules **(Claude's call, refined during the build on 2026-11-29)**:
+    - a point is always the decimal mark: `1.000` is one;
+    - a comma is the decimal mark (`12,5`, `0,125`), except in the shape `1,000` or `12,345` (one to three digits, a comma, exactly three digits), which is read as thousands. English dictation writes one thousand as `1,000`, and reading that as 1 would be a silent wrong answer;
+    - with both marks in one number, the last one is the decimal mark and the other separates thousands: `1.000,50` and `1,000.50` are both 1000.50;
+    - the same mark more than once separates thousands: `1.000.000` is one million.
+- Accepted when said, English only in this version: "plus", "minus", "times", "multiplied by", "divided by", "over", "percent", "percent of", "point". Numbers spoken as words are read from zero to ninety-nine ("two plus two", "twenty-one"), because dictation often spells small numbers out. A leading "what is" and a trailing "equals" or question mark are ignored. **(Claude's call on the word list)**
 - If the text cannot be understood, the app shows the text it received and "Couldn't read that". Nothing is calculated. The keys still work, and the next key press starts fresh. **(Claude's call)**
 
 ### Remembering

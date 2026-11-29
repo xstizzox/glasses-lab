@@ -128,3 +128,122 @@ export function format(value) {
   const rounded = Number(value.toPrecision(12));
   return String(rounded === 0 ? 0 : rounded);
 }
+
+// ---------------------------------------------------------------------------
+// Reading a written or spoken sum
+//
+// Text from the glasses' writing and dictation panel can look like
+// "240x18", "12,5 + 3" or "two plus two". normalise() turns it into the
+// canonical form above, or returns null when it cannot be read.
+// ---------------------------------------------------------------------------
+
+const UNITS = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
+];
+const TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+const TENS_WORD = new RegExp(`\\b(${TENS.join('|')})(?:[\\s-]+(${UNITS.slice(1, 10).join('|')}))?\\b`, 'g');
+const UNIT_WORD = new RegExp(`\\b(${UNITS.join('|')})\\b`, 'g');
+
+function numberWordsToDigits(text) {
+  return text
+    .replace(TENS_WORD, (_, tens, unit) => String((TENS.indexOf(tens) + 2) * 10 + (unit ? UNITS.indexOf(unit) : 0)))
+    .replace(UNIT_WORD, (_, unit) => String(UNITS.indexOf(unit)));
+}
+
+// One run of digits, points and commas, turned into a number with a point as
+// its decimal mark. Returns null when the marks make no sense.
+function readNumber(run) {
+  if (!/\d/.test(run)) return null;
+  const points = run.split('.').length - 1;
+  const commas = run.split(',').length - 1;
+
+  if (points > 0 && commas > 0) {
+    // Both marks: the last one is the decimal mark, the other separates thousands.
+    const decimal = run.lastIndexOf('.') > run.lastIndexOf(',') ? '.' : ',';
+    if ((decimal === '.' ? points : commas) > 1) return null;
+    const other = decimal === '.' ? ',' : '.';
+    return run.split(other).join('').replace(decimal, '.');
+  }
+  if (points + commas > 1) {
+    // The same mark several times can only be thousands separators.
+    return run.replace(/[.,]/g, '');
+  }
+  if (commas === 1) {
+    // "1,000" as dictated in English is one thousand; "12,5" and "0,125" are decimals.
+    const thousands = run.match(/^(\d{1,3}),(\d{3})$/);
+    if (thousands && !/^0+$/.test(thousands[1])) return thousands[1] + thousands[2];
+    return run.replace(',', '.');
+  }
+  return run;
+}
+
+export function normalise(text) {
+  let s = text.toLowerCase().trim();
+  s = s.replace(/^what(?:'s|’s| is)\s+/, '');
+  let before;
+  do {
+    before = s;
+    s = s.replace(/\s*(?:=|\?|\bequals|\bis)\s*$/, '');
+  } while (s !== before);
+
+  s = numberWordsToDigits(s);
+
+  s = s
+    .replace(/\bmultiplied\s+by\b/g, '*')
+    .replace(/\bdivided\s+by\b/g, '/')
+    .replace(/\bper\s?cent\s+of\b/g, '%*')
+    .replace(/\bper\s?cent\b/g, '%')
+    .replace(/\btimes\b/g, '*')
+    .replace(/\bplus\b/g, '+')
+    .replace(/\bminus\b/g, '-')
+    .replace(/\bover\b/g, '/')
+    .replace(/(\d)\s*\bpoint\b\s*(\d)/g, '$1.$2');
+
+  s = s
+    .replace(/[×·]/g, '*')
+    .replace(/(\d|\)|%)\s*x\s*(?=\d|\(|\.|-)/g, '$1*')
+    .replace(/[÷:]/g, '/')
+    .replace(/[−–—]/g, '-');
+
+  if (!/^[\d.,+\-*/%()\s]*$/.test(s)) return null;
+
+  let unreadable = false;
+  s = s.replace(/[\d.,]+/g, (run) => {
+    const number = readNumber(run);
+    if (number === null) unreadable = true;
+    return number ?? run;
+  });
+  if (unreadable) return null;
+
+  // Two numbers with only a space between them are not a sum.
+  if (/[\d.]\s+[\d.]/.test(s)) return null;
+
+  const expr = s.replace(/\s+/g, '');
+  const result = evaluate(expr);
+  if (!result.ok && (result.error === 'syntax' || result.error === 'incomplete')) return null;
+  return expr;
+}
+
+// Canonical form to what the display shows: 240*18% becomes 240 × 18 %
+export function pretty(expr) {
+  const SIGNS = { '*': '×', '/': '÷', '+': '+', '-': '−' };
+  let out = '';
+  for (let i = 0; i < expr.length; i += 1) {
+    const char = expr[i];
+    const previous = i > 0 ? expr[i - 1] : null;
+    if (char === '%') {
+      out += ' %';
+    } else if (!(char in SIGNS)) {
+      out += char;
+    } else if (previous === 'e') {
+      out += char; // the sign inside 1e+21
+    } else if (char === '-' && (previous === null || '+-*/('.includes(previous))) {
+      out += '−'; // a minus sign in front of a number
+    } else {
+      out += ` ${SIGNS[char]} `;
+    }
+  }
+  return out.trim();
+}
