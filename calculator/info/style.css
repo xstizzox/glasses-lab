@@ -1,0 +1,64 @@
+:root {
+  color-scheme: dark;
+  --mint: #78ffce;
+  --line: #394657;
+  --muted: #afbdd2;
+  --bright: #f5f8ff;
+  background: #0e1219;
+  color: #ced8e7;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body {
+  width: min(100% - 2.5rem, 45rem);
+  margin: auto;
+  padding-block: clamp(1.5rem, 5vw, 3.75rem);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+a { color: var(--mint); text-underline-offset: .2em; }
+a:hover, a:focus-visible { color: var(--bright); }
+a:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px; }
+
+header, nav { display: flex; flex-wrap: wrap; align-items: center; }
+header { justify-content: space-between; gap: .5rem 1rem; }
+.brand {
+  color: var(--bright);
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -.05em;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.brand span, nav [aria-current] { color: var(--mint); }
+time, footer { font-size: .9375rem; color: var(--muted); }
+nav {
+  border-bottom: 1px solid var(--line);
+  gap: .5rem clamp(1rem, 5vw, 2rem);
+  margin-block: 1rem clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 600;
+  font-size: 1rem;
+}
+nav a { color: inherit; text-decoration: none; padding-block: .625rem; }
+nav [aria-current] { border-bottom: 3px solid currentColor; margin-bottom: -3px; }
+
+h1, h2, strong { color: var(--bright); }
+strong { display: inline-block; max-width: 100%; }
+h1, h2 { line-height: 1.2; letter-spacing: -.035em; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 6vw, 2.875rem); margin: 0 0 1.25rem; }
+h2 { font-size: 1.5rem; margin: 2rem 0 .625rem; }
+p, ol, ul { margin: 0 0 1rem; }
+ol, ul { padding-inline-start: 1.5em; }
+li { margin-bottom: .75rem; padding-inline-start: .25em; }
+li::marker { color: var(--mint); font-weight: 700; }
+footer { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1.25rem; }
+footer p { margin: 0; }
+
+@media print {
+  :root { color-scheme: light; background: white; color: black; --mint: black; --bright: black; --muted: black; }
+  body { width: auto; padding: 0; font-size: 11pt; }
+  nav { display: none; }
+  h1, h2 { break-after: avoid; }
+}
