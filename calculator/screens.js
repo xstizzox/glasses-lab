@@ -37,6 +37,7 @@ export function settings(raw) {
   }
   return {
     private: raw?.private === true,
+    sound: raw?.sound === true,
     unit: groups.some(g => g.id === raw?.unit) ? raw.unit : groups[0].id,
     pairs,
     pins: valid?.map(({id,from,to}) => ({id,from,to})) ??
@@ -161,6 +162,7 @@ function picker(s) {
 
 function more(s) {
   const priv = s.prefs.private;
+  const sound = s.prefs.sound;
   return layout('More',
     grid(2, [button('deals','Deals & bills','accent'),button('pins','★ Favourites','accent')]) +
     `<div class="note-box">Memory <span class="fit" id="memory">${s.memory === null ? 'Empty' : format(s.memory)}</span></div>` +
@@ -168,7 +170,10 @@ function more(s) {
       button('mem-' + id,name,'',s.memory === null && ['clear','recall'].includes(id) ? 'disabled' : ''))) +
     foot(s.notice || 'Store · Recall · Add · Clear') +
     `<div class="grow"></div>` +
-    button('private', 'Private mode  ·  ' + (priv ? 'On' : 'Off'), 'cycle ' + (priv ? 'accent' : ''), `aria-pressed="${priv}"`) +
+    grid(2, [
+      button('private', 'Private mode · ' + (priv ? 'On' : 'Off'), priv ? 'accent' : '', `aria-pressed="${priv}"`),
+      button('sound', 'Sound · ' + (sound ? 'On' : 'Off'), sound ? 'accent' : '', `aria-pressed="${sound}"`),
+    ]) +
     `<p class="note-box">${priv ? 'Clears the sum and memory when hidden. Pins stay.' : 'Your sum is saved on this device. Enable private mode to clear it when hidden.'}</p>`);
 }
 

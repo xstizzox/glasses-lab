@@ -5,9 +5,9 @@
 // With a connection it always asks the network first, so an updated version
 // is picked up on the next start.
 
-const CACHE = 'calculator-v5';
+const CACHE = 'calculator-v6';
 const FILES = [
-  './', 'index.html', 'app.js', 'calc.js', 'nav.js', 'style.css', 'query.js',
+  './', 'index.html', 'app.js', 'calc.js', 'nav.js', 'sound.js', 'style.css', 'query.js',
   'screens.js', 'tools.js', 'units.js', 'rates.js', 'currencies.js', 'icon.png', 'favicon.png',
   '.well-known/meta-wearables-manifest.json', '.well-known/icon.png',
 ];

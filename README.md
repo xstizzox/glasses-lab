@@ -20,6 +20,7 @@ Run `npm run preview` to create a single file for desktop testing. Open `dist/Ca
 - In Units and Deals, swipe to highlight a button, then pinch to select it. Select the category name for the full list, or either arrow beside it for the previous or next option. Swipe down from Discount to edit the percentage. **Use result** puts the answer back on the keypad. Back leaves the original calculation intact.
 - Try writing `100 F to C`, `12,5 km in miles` or `120 - 25% USD to EUR`. Use three-letter currency codes. The pencil also accepts spoken arithmetic in English through the system input panel.
 - Pin up to four pairs. **More → Favourites** compares the current result across those pairs. **More** also has **Deals & bills**, session memory and private mode.
+- **More → Sound** is off by default. Turn it on to hear a preview click. Swiping ticks when the highlight moves, pinching clicks, and **=** plays a soft confirmation for a completed calculation. Your device remembers the setting.
 
 The [implementation notes](docs/superpowers/specs/2026-12-16-calc-plus.md) include the offline flow, rate source, privacy details and on-glasses test plan.
 

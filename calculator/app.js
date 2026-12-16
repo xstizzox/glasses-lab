@@ -1,5 +1,6 @@
 import { createState, press, write, view, save, restore, evaluate, format } from './calc.js';
 import { bindNavigation } from './nav.js';
+import { playSound, stopSound } from './sound.js';
 import { groups } from './units.js';
 import { refreshRates } from './rates.js';
 import { currencyName, regions } from './currencies.js';
@@ -10,7 +11,7 @@ import { parseConversion } from './query.js';
 const byId = id => document.getElementById(id);
 const home = byId('home'), sheet = byId('sheet'), pencil = byId('pencil');
 const keys = byId('keys');
-const focusDestination = bindNavigation(keys, sheet);
+const focusDestination = bindNavigation(keys, sheet, () => feedback('tick'));
 const STORE = 'calculator:state';
 const PREFS = 'calculator:preferences';
 function saved(key) {
@@ -33,6 +34,18 @@ const s = {
 let state = prefs.private ? createState() : restore(saved(STORE));
 let pause = null, message = '';
 const savePrefs = () => persist(PREFS, JSON.stringify(prefs));
+
+async function feedback(cue) {
+  if (!prefs.sound) return;
+  const played = await playSound(cue);
+  if (played !== false) return;
+  prefs.sound = false;
+  savePrefs();
+  if (s.page === 'more') {
+    s.notice = 'Sound unavailable on this device';
+    render(activeId());
+  }
+}
 
 function fit(el) {
   el.style.fontSize = '';
@@ -162,19 +175,26 @@ async function requestRates(force = false) {
 }
 
 // The calculator and shortcut row share one four-column surface.
+function pressKey(key) {
+  const next = press(state, key);
+  feedback(key === '=' && next.done ? 'result' : 'click');
+  update(next);
+}
 keys.addEventListener('keydown', e => {
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target === pencil) {
     if (e.key === 'Enter' && pencil.value) { e.preventDefault(); readPencil(); }
   } else if (/^[0-9.,+*/%=-]$/.test(e.key) || ['Backspace','Delete'].includes(e.key)) {
     e.preventDefault();
-    update(press(state, ({Backspace:'back', Delete:'clear', ',':'.'})[e.key] || e.key));
+    pressKey(({Backspace:'back', Delete:'clear', ',':'.'})[e.key] || e.key);
   }
 });
 keys.addEventListener('click', e => {
+  if (e.target === pencil) return feedback('click');
   const key = e.target.closest('button');
   if (!key) return;
-  if (key.dataset.key) { update(press(state, key.dataset.key)); return; }
+  if (key.dataset.key) return pressKey(key.dataset.key);
+  feedback('click');
   const result = evaluate(state.expr || '0');
   if (!result.ok || state.note === 'unreadable') {
     message = 'Finish the calculation first';
@@ -278,6 +298,12 @@ function action(id) {
       break;
     case 'deals': return openPage(id,'cycle');
     case 'pins': return openPage(id);
+    case 'sound':
+      prefs.sound = !prefs.sound;
+      savePrefs();
+      if (prefs.sound) feedback('click');
+      else stopSound();
+      break;
     case 'private':
       if (prefs.private) clearSession();
       prefs.private = !prefs.private;
@@ -337,6 +363,7 @@ sheet.addEventListener('click', e => {
   const id = e.target.closest('button')?.dataset.action;
   if (!id || returning) return;
   s.notice = '';
+  if (id !== 'sound') feedback('click');
   try { action(id); } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     s.notice = error.message;
@@ -366,8 +393,12 @@ function forgetPrivate() {
   display();
   if (path.length) back(true);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) forgetPrivate(); });
-window.addEventListener('pagehide', forgetPrivate);
+function hideApp() {
+  stopSound();
+  forgetPrivate();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) hideApp(); });
+window.addEventListener('pagehide', hideApp);
 render('5');
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

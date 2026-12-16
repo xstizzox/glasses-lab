@@ -61,7 +61,7 @@ function panelStep(sheet, current, key) {
 // Let the glasses handle ordinary spatial navigation within a regular grid.
 // On browsers without spatial navigation, finish an unhandled move once on
 // keyup (or on the next frame for hosts sending just a keydown).
-export function bindNavigation(keys, sheet) {
+export function bindNavigation(keys, sheet, onMove) {
   let last, held, pending;
   const visible = el => el?.isConnected && !el.disabled && el.getClientRects().length > 0;
   const focus = el => el.focus({preventScroll:true});
@@ -79,23 +79,32 @@ export function bindNavigation(keys, sheet) {
       requestAnimationFrame(recover);
       return;
     }
-    if (e.target.matches('button, input')) last = e.target;
+    if (e.target.matches('button, input')) {
+      last = e.target;
+      // Only a swipe owns a pending step. Focus restoration and rendering
+      // stay silent, whether the browser or our fallback moved the highlight.
+      if (pending && last !== pending.start) {
+        pending = null;
+        onMove();
+      }
+    }
   }
   function finish() {
     const step = pending;
-    pending = null;
     if (step && document.activeElement === step.start && visible(step.target)) focus(step.target);
+    pending = null;
   }
   function swipe(e, start, lost = false) {
     if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || !steps[e.key]) return;
     const move = sheet.hidden ? keypadStep(keys, start, e.key) : panelStep(sheet, start, e.key);
     if (!move?.target || move.target === start) return;
+    const step = pending = {start, target:move.target};
     if (lost || move.custom) {
       e.preventDefault();
       focus(move.target);
+      pending = null;
       return;
     }
-    const step = pending = {start, target:move.target};
     requestAnimationFrame(() => { if (pending === step) finish(); });
   }
   for (const root of [keys, sheet]) {
