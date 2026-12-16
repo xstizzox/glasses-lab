@@ -5,8 +5,12 @@
 // With a connection it always asks the network first, so an updated version
 // is picked up on the next start.
 
-const CACHE = 'calculator-v1';
-const FILES = ['./', 'index.html', 'app.js', 'calc.js', 'nav.js', 'icon.png', 'favicon.png'];
+const CACHE = 'calculator-v2';
+const FILES = [
+  './', 'index.html', 'app.js', 'calc.js', 'nav.js', 'style.css', 'query.js',
+  'screens.js', 'tools.js', 'units.js', 'rates.js', 'icon.png', 'favicon.png',
+  '.well-known/meta-wearables-manifest.json', '.well-known/icon.png',
+];
 
 // How long to wait for the network before using the saved copy, and how long
 // to stop waiting at all once the network has let us down.

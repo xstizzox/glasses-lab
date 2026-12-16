@@ -19,3 +19,27 @@ export function wrapTarget(position, key, columns, count) {
   if (key === 'ArrowDown' && row === rows - 1) return column;
   return null;
 }
+
+// Panels have different numbers of columns. Move by the visible rows, so the
+// layout stays predictable even when a button is disabled or spans two cells.
+export function moveInSheet(sheet, current, key) {
+  const rows = new Map();
+  for (const el of sheet.querySelectorAll('button:enabled')) {
+    const rect = el.getBoundingClientRect();
+    const y = Math.round(rect.top + rect.height / 2);
+    if (!rows.has(y)) rows.set(y, []);
+    rows.get(y).push({el, x:rect.left + rect.width / 2});
+  }
+  const lines = [...rows.values()];
+  const i = lines.findIndex(row => row.some(c => c.el === current));
+  if (i < 0) return;
+  const row = lines[i];
+  const j = row.findIndex(c => c.el === current);
+  if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    row[(j + (key === 'ArrowLeft' ? -1 : 1) + row.length) % row.length].el.focus();
+    return;
+  }
+  const next = lines[(i + (key === 'ArrowUp' ? -1 : 1) + lines.length) % lines.length];
+  const distance = item => Math.abs(item.x - row[j].x);
+  next.reduce((best,c) => distance(c) < distance(best) ? c : best).el.focus();
+}

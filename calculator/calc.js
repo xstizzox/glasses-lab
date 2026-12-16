@@ -113,6 +113,7 @@ function parse(tokens) {
 }
 
 export function evaluate(expr) {
+  if (expr.length > 200) return { ok:false, error:'too-large' };
   try {
     const value = parse(tokenize(expr));
     if (!Number.isFinite(value)) return { ok: false, error: 'too-large' };
@@ -126,7 +127,7 @@ export function evaluate(expr) {
 // At most 12 significant digits, so 0.1 + 0.2 shows 0.3.
 export function format(value) {
   const rounded = Number(value.toPrecision(12));
-  return String(rounded === 0 ? 0 : rounded);
+  return String(Number.isFinite(rounded) ? rounded : value);
 }
 
 // ---------------------------------------------------------------------------
@@ -164,10 +165,13 @@ function readNumber(run) {
     const decimal = run.lastIndexOf('.') > run.lastIndexOf(',') ? '.' : ',';
     if ((decimal === '.' ? points : commas) > 1) return null;
     const other = decimal === '.' ? ',' : '.';
+    const [integer,fraction] = run.split(decimal);
+    if (!/^\d{1,3}([.,]\d{3})+$/.test(integer) || !/^\d+$/.test(fraction)) return null;
     return run.split(other).join('').replace(decimal, '.');
   }
   if (points + commas > 1) {
     // The same mark several times can only be thousands separators.
+    if (!/^\d{1,3}([.,]\d{3})+$/.test(run)) return null;
     return run.replace(/[.,]/g, '');
   }
   if (commas === 1) {
@@ -180,6 +184,7 @@ function readNumber(run) {
 }
 
 export function normalise(text) {
+  if (text.length > 500) return null;
   let s = text.toLowerCase().trim();
   s = s.replace(/^what(?:'s|’s| is)\s+/, '');
   let before;
@@ -266,7 +271,7 @@ export function createState() {
 // The answer of a finished sum as text, or null when it has no number.
 function answerOf(expr) {
   const result = evaluate(expr);
-  return result.ok ? format(result.value) : null;
+  return result.ok ? String(result.value) : null;
 }
 
 export function press(state, key) {

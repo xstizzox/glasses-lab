@@ -5,20 +5,22 @@ Small web apps for Meta Ray-Ban Display glasses, served with GitHub Pages.
 | App | Address | What it is |
 |---|---|---|
 | Glasses Lab | https://xstizzox.github.io/glasses-lab/ | First test page: display size, clock, last gesture, and four buttons (select counter, battery, speak, head tilt). |
-| Calculator | https://xstizzox.github.io/glasses-lab/calculator/ | A calculator with a swipe-and-pinch keypad and a pencil key for writing or saying the sum. |
+| Calc+ | https://xstizzox.github.io/glasses-lab/calculator/ | Calculator, unit and currency conversions, bill tools, scientific functions and memory. |
 
 ## Loading an app on the glasses
 
-Developer mode must be on in the Meta AI app. Then: App Settings, Apps, Web Apps, Connect Web App, and enter the address. The app appears at the bottom of the app grid on the glasses. After an update, use Restart in the app's menu.
+If you already have Calculator on your glasses, restart it while connected. The same address serves Calc+. For a new installation, add the calculator URL under Web Apps in the Meta AI app.
 
-## Calculator
+## Calc+
 
-- `calculator/calc.js` holds all the reading and calculating, with no access to the page.
-- `calculator/app.js` connects it to the keys, the pencil field and the display.
-- `calculator/nav.js` makes the highlight wrap around at the edges of the keypad.
-- `calculator/sw.js` keeps a copy of the app on the glasses so it opens without a connection. Online it always asks for the newest files first.
-- The current sum is remembered on the glasses only, under the name `calculator:state`. Nothing is sent anywhere; the only network requests are for the app's own files.
-- Design: `docs/superpowers/specs/2026-11-29-calculator-design.md`
+Run `npm run preview` to create a single file for desktop testing. Open `dist/Calc+.html` in Chrome or Edge. Use arrows to move, Enter to select, Escape to go back, or click the controls. Type numbers and operators directly, or select the pencil and type a complete expression.
+
+- Enter an amount once. Move through the shortcut row above the keypad to try **Units**, **Currency**, **Deals** or **More**.
+- In Units and Deals, swipe left and right on the category or select it to see all choices. Swap reverses the pair with the same input. **Use result** puts the answer back on the keypad. Back leaves the original calculation intact.
+- Try writing `100 F to C`, `12,5 km in miles` or `120 - 25% USD to EUR`. Use three-letter currency codes. The pencil also accepts spoken arithmetic in English through the system input panel.
+- Pin up to four pairs. **More → Favourites** compares the current result across those pairs. **More** also has scientific functions in degrees, session memory and private mode.
+
+The [implementation notes](docs/superpowers/specs/2026-12-16-calc-plus.md) include the offline flow, rate source, privacy details and on-glasses test plan.
 
 ## Tests
 
@@ -29,4 +31,4 @@ npm run check     # the page in headless Chrome at 600 x 600, moved by arrow key
 npm run verify    # both
 ```
 
-`npm run check` needs Chrome; set `CHROME_PATH` if it is not at `/usr/bin/google-chrome`.
+`npm run check` uses installed Chrome. Set `CHROME_PATH` for installations outside the standard Windows or Linux paths.

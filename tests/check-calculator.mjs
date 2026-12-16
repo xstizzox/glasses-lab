@@ -3,6 +3,7 @@
 //
 //   node tests/check-calculator.mjs [screenshot-folder]
 
+import { checkTools } from './check-tools.mjs';
 import puppeteer from 'puppeteer-core';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -15,6 +16,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
@@ -54,7 +56,7 @@ const server = http
 const base = `http://127.0.0.1:${server.address().port}${MOUNT}/calculator/`;
 
 const browser = await puppeteer.launch({
-  executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+  executablePath: process.env.CHROME_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'),
   args: ['--no-sandbox', '--enable-spatial-navigation'],
 });
 const page = await browser.newPage();
@@ -220,7 +222,7 @@ if (response.status() === 200) {
     const besidePage = await fetch(new URL(j.appearance.icon.src, location.href));
     return { status: r.status, type: r.headers.get('content-type'), name: j.name, version: j.version, theme: j.appearance.theme_color, iconBesideManifest: beside.status, iconBesidePage: besidePage.status };
   });
-  check('12 manifest and icon', manifest.status === 200 && manifest.name === 'Calculator' && manifest.version === 1 && manifest.iconBesideManifest === 200 && manifest.iconBesidePage === 200 && /json/.test(manifest.type), JSON.stringify(manifest));
+  check('12 manifest and icon', manifest.status === 200 && manifest.name === 'Calc+' && manifest.version === 1 && manifest.iconBesideManifest === 200 && manifest.iconBesidePage === 200 && /json/.test(manifest.type), JSON.stringify(manifest));
 
   const head = await page.evaluate(() => ({
     capable: document.querySelector('meta[name="mrbd-web-app-capable"]')?.content,
@@ -229,7 +231,7 @@ if (response.status() === 200) {
     viewport: document.querySelector('meta[name="viewport"]')?.content,
     background: getComputedStyle(document.body).backgroundColor,
   }));
-  check('12 head tags and black background', head.capable === 'yes' && head.name === 'Calculator' && head.description && head.viewport === 'width=device-width, initial-scale=1' && head.background === 'rgb(0, 0, 0)', JSON.stringify(head));
+  check('12 head tags and black background', head.capable === 'yes' && head.name === 'Calc+' && head.description && head.viewport === 'width=device-width, initial-scale=1' && head.background === 'rgb(0, 0, 0)', JSON.stringify(head));
 
   // 14. At an edge, one more swipe wraps to the opposite side
   await page.reload({ waitUntil: 'load' });
@@ -243,13 +245,13 @@ if (response.status() === 200) {
   await step('ArrowLeft', '-');
   await step('ArrowRight', '4');
   await goTo('back');
-  await step('ArrowUp', '0');
-  await step('ArrowDown', 'back');
+  await step('ArrowUp', 'fx'); await step('ArrowUp', '0');
+  await step('ArrowDown', 'fx'); await step('ArrowDown', 'back');
   await goTo('pencil');
   await step('ArrowLeft', '=');
   await step('ArrowRight', 'pencil');
-  await step('ArrowDown', 'clear');
-  await step('ArrowUp', 'pencil');
+  await step('ArrowDown', 'units'); await step('ArrowDown', 'clear');
+  await step('ArrowUp', 'units'); await step('ArrowUp', 'pencil');
   check('14 edges wrap around', wraps.length === 0, wraps.join('; '));
   const inner = [];
   await goTo('5');
@@ -272,14 +274,14 @@ if (response.status() === 200) {
     if (!registration) return { supported: true, ready: false, names: await caches.keys() };
     for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i += 1) await new Promise((r) => setTimeout(r, 100));
     const names = await caches.keys();
-    const saved = names.includes('calculator-v1')
-      ? (await (await caches.open('calculator-v1')).keys()).map((r) => new URL(r.url).pathname.replace(/^.*\/calculator\//, '')).sort()
+    const saved = names.includes('calculator-v2')
+      ? (await (await caches.open('calculator-v2')).keys()).map((r) => new URL(r.url).pathname.replace(/^.*\/calculator\//, '')).sort()
       : [];
     return { supported: true, ready: true, scope: new URL(registration.scope).pathname, controlled: Boolean(navigator.serviceWorker.controller), names, saved };
   });
   check('15 the offline helper covers the calculator and nothing else', helper.ready === true && helper.scope === `${MOUNT}/calculator/` && helper.controlled === true, JSON.stringify(helper));
-  check('15 the app files are saved on the device', ['', 'app.js', 'calc.js', 'favicon.png', 'icon.png', 'index.html', 'nav.js'].every((f) => (helper.saved || []).includes(f)), JSON.stringify(helper.saved));
-  check('15 an old calculator cache is cleared, another app\'s cache is left alone', (helper.names || []).includes('calculator-v1') && !(helper.names || []).includes('calculator-v0') && (helper.names || []).includes('pet-v1'), JSON.stringify(helper.names));
+  check('15 the app files are saved on the device', ['', 'app.js', 'calc.js', 'favicon.png', 'icon.png', 'index.html', 'nav.js', 'style.css', 'screens.js', 'tools.js', 'units.js', 'rates.js', 'query.js'].every((f) => (helper.saved || []).includes(f)), JSON.stringify(helper.saved));
+  check('15 an old calculator cache is cleared, another app\'s cache is left alone', (helper.names || []).includes('calculator-v2') && !(helper.names || []).includes('calculator-v0') && (helper.names || []).includes('pet-v1'), JSON.stringify(helper.names));
 
   requests.length = 0;
   await page.reload({ waitUntil: 'load' });
@@ -287,6 +289,8 @@ if (response.status() === 200) {
 
   // 13. Nothing went wrong along the way (checked before the connection is cut on purpose)
   check('13 no page errors or failed requests', problems.length === 0, problems.join(' | '));
+  await checkTools(page, check, shot);
+  check('21 no browser errors in calculator tools', problems.length === 0, problems.join(' | '));
   const errorsOffline = [];
   page.on('pageerror', (e) => errorsOffline.push(e.message));
 
@@ -310,6 +314,16 @@ if (response.status() === 200) {
   await goTo('4');
   await page.keyboard.press('ArrowLeft');
   check('15 with no connection the keypad still wraps', (await active()) === '-', await active());
+  await writeText('100 F to C','change');
+  await page.waitForSelector('.value', {timeout:3000});
+  check('22 direct conversion still works offline', (await page.$eval('.value',el=>el.textContent)) === '≈ 37.78 °C');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#home', {visible:true});
+  await page.setOfflineMode(true);
+  await page.click('#fx');
+  await page.waitForFunction(()=>document.querySelector('.refresh')?.textContent.includes('Saved'), {timeout:8500});
+  check('22 offline conversion uses saved dated rates', await page.evaluate(() =>
+    /ECB .*\d{4}-\d{2}-\d{2}/.test(document.querySelector('.refresh').textContent) && document.querySelector('.value').textContent.includes('EUR')));
   check('15 no page errors without a connection', errorsOffline.length === 0, errorsOffline.join(' | '));
 } else {
   check('13 no page errors or failed requests', problems.length === 0, problems.join(' | '));

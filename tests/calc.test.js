@@ -210,3 +210,10 @@ test('dictation habits: percent sign with "of", and a full stop at the end', () 
   assert.equal(normalise('12.5 + 3.'), '12.5+3');
   assert.equal(normalise('What’s 15 percent of 80?'), '15%*80');
 });
+test('pencil never silently merges malformed digit groups', () => {
+  for (const bad of ['1.2.3', '1,,0', '1,2.3', '1.234.56', '1,000,2 + 5']) {
+    assert.equal(normalise(bad), null, bad);
+  }
+  assert.equal(normalise('1,234,567.89'), '1234567.89');
+  assert.equal(normalise('1.234.567,89'), '1234567.89');
+});
