@@ -6,10 +6,24 @@ Small web apps for Meta Ray-Ban Display glasses, served with GitHub Pages.
 |---|---|---|
 | Glasses Lab | https://xstizzox.github.io/glasses-lab/ | First test page: display size, clock, last gesture, and four buttons (select counter, battery, speak, head tilt). |
 | Calc+ | https://xstizzox.github.io/glasses-lab/calculator/ | Calculator, unit and currency conversions, bill tools, scientific functions and memory. |
+| Flex | https://xstizzox.github.io/glasses-lab/flex/ | A seated one-minute break with optional head and wrist tracking. |
 
 ## Loading an app on the glasses
 
 If you already have Calculator on your glasses, restart it while connected. The same address serves Calc+. For a new installation, add the calculator URL under Web Apps in the Meta AI app.
+
+## Flex
+
+Add [Flex](https://xstizzox.github.io/glasses-lab/flex/) as a web app in Meta AI. Open it online once to cache its files. For a standalone desktop preview run `npm run preview:flex` and open `dist/Flex.html` in Chrome or Edge.
+
+- With **Start** highlighted, swipe left or right to switch between **Desk reset** (one minute) and the separate 20-second moves. Pinch to select. Arrow keys and Enter also work. The sound button toggles quiet cue tones.
+- Sit comfortably. Keep the movement small and stop if you feel pain or dizziness. Choose **Timer only** for a guided break without motion access.
+- **Use motion** requests permission on selection. Face forward at the start of Head turns. For Wrist rolls, rest your elbow, hold the forearm level and start thumb up. Let the starting position settle before moving. A return means the device moved away from its starting orientation and came back. It cannot establish posture, joint range or exercise quality.
+- During Hand stretch, pinch **Log** as you relax to confirm each stretch once. This is optional. A pinch, temple tap or keyboard press is a confirmation, not a sensor measurement.
+- **Pause** stops sensing. Back pauses a running break and exits a paused break. Hiding the page also pauses it. **Skip** skips a step without crediting its time. **Stop** discards the unfinished session.
+- **Today** shows the last seven local calendar days. Only daily counts of full breaks, time from completed steps at the end of a routine, and the sound setting are saved. No readings leave the device or enter persistent storage. The current session's return and hand counts end with the summary. Use **Clear history** to remove Flex totals.
+
+The head listener uses [device orientation](https://wearables.developer.meta.com/docs/develop/webapps/build/sensors-and-location/). The [wrist API](https://wearables.developer.meta.com/docs/develop/webapps/build/wrist/) is optional and can be unavailable even with a paired band. Only Meta's wrist wrapper is accepted. A missing, denied or interrupted signal leaves a timed route. The routine is a general movement break with no medical assessment.
 
 ## Calc+
 
@@ -30,7 +44,8 @@ The [implementation notes](docs/superpowers/specs/2026-12-16-calc-plus.md) inclu
 npm install
 npm test          # the calculating logic
 npm run check     # the page in headless Chrome at 600 x 600, moved by arrow keys
-npm run verify    # both
+npm run check:flex # Flex preview, simulated motion, navigation and offline cache
+npm run verify    # all unit and browser tests
 ```
 
 `npm run check` uses installed Chrome. Set `CHROME_PATH` for installations outside the standard Windows or Linux paths.

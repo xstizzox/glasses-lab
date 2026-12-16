@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Flex",
+  "description": "Take a short seated break for your head, wrists and hands.",
+  "appearance": {
+    "icon": { "src": "icon.png", "type": "monochrome" },
+    "theme_color": "#CDFF66"
+  }
+}
