@@ -33,6 +33,7 @@ function readUnit(text) {
   }
   if (/^(€|euros?)$/i.test(text)) return { id: 'fx', key: 'EUR' };
   if (/^us dollars?$/i.test(text)) return { id: 'fx', key: 'USD' };
+  if (/^(?:dubai|uae|(?:dubai|uae|emirati) dirhams?)$/i.test(text)) return { id: 'fx', key: 'AED' };
   const symbol = text.replace(/^lbs?$/i, 'lb').replace(/^kg$/i, 'kg').replace(/^l$/, 'L').replace(/^ml$/, 'mL');
   return symbols.get(symbol) ?? names.get(name(text));
 }

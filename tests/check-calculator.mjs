@@ -114,7 +114,7 @@ async function writeText(value, event) {
 
 // Before the first visit: an old cache of this app and a cache of some other app on the same address.
 await page.goto(`${base}__blank`);
-await page.evaluate(async () => { await caches.open('calculator-v3'); await caches.open('pet-v1'); });
+await page.evaluate(async () => { await caches.open('calculator-v4'); await caches.open('pet-v1'); });
 
 const response = await page.goto(base, { waitUntil: 'load' });
 check('page loads', response.status() === 200, String(response.status()));
@@ -275,14 +275,14 @@ if (response.status() === 200) {
     if (!registration) return { supported: true, ready: false, names: await caches.keys() };
     for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i += 1) await new Promise((r) => setTimeout(r, 100));
     const names = await caches.keys();
-    const saved = names.includes('calculator-v4')
-      ? (await (await caches.open('calculator-v4')).keys()).map((r) => new URL(r.url).pathname.replace(/^.*\/calculator\//, '')).sort()
+    const saved = names.includes('calculator-v5')
+      ? (await (await caches.open('calculator-v5')).keys()).map((r) => new URL(r.url).pathname.replace(/^.*\/calculator\//, '')).sort()
       : [];
     return { supported: true, ready: true, scope: new URL(registration.scope).pathname, controlled: Boolean(navigator.serviceWorker.controller), names, saved };
   });
   check('15 the offline helper covers the calculator and nothing else', helper.ready === true && helper.scope === `${MOUNT}/calculator/` && helper.controlled === true, JSON.stringify(helper));
-  check('15 the app files are saved on the device', ['', 'app.js', 'calc.js', 'favicon.png', 'icon.png', 'index.html', 'nav.js', 'style.css', 'screens.js', 'tools.js', 'units.js', 'rates.js', 'query.js'].every((f) => (helper.saved || []).includes(f)), JSON.stringify(helper.saved));
-  check('15 an old calculator cache is cleared, another app\'s cache is left alone', (helper.names || []).includes('calculator-v4') && !(helper.names || []).includes('calculator-v3') && (helper.names || []).includes('pet-v1'), JSON.stringify(helper.names));
+  check('15 the app files are saved on the device', ['', 'app.js', 'calc.js', 'favicon.png', 'icon.png', 'index.html', 'nav.js', 'style.css', 'screens.js', 'tools.js', 'units.js', 'rates.js', 'currencies.js', 'query.js'].every((f) => (helper.saved || []).includes(f)), JSON.stringify(helper.saved));
+  check('15 an old calculator cache is cleared, another app\'s cache is left alone', (helper.names || []).includes('calculator-v5') && !(helper.names || []).includes('calculator-v4') && (helper.names || []).includes('pet-v1'), JSON.stringify(helper.names));
 
   requests.length = 0;
   await page.reload({ waitUntil: 'load' });
@@ -325,7 +325,12 @@ if (response.status() === 200) {
   await page.click('#fx');
   await page.waitForFunction(()=>document.querySelector('.refresh')?.textContent.includes('Saved'), {timeout:8500});
   check('22 offline conversion uses saved dated rates', await page.evaluate(() =>
-    /ECB .*\d{4}-\d{2}-\d{2}/.test(document.querySelector('.refresh').textContent) && document.querySelector('.value').textContent.includes('EUR')));
+    /Frankfurter .*\d{4}-\d{2}-\d{2}/.test(document.querySelector('.refresh').textContent) && document.querySelector('.value').textContent.includes('EUR')));
+  await page.click('[data-action="to"]');
+  await page.click('[data-action="region-middle"]');
+  await page.click('[data-action="pick-AED"]');
+  await page.waitForSelector('.value', {timeout:3000});
+  check('22 offline regional picker converts 100 USD to dirhams', await page.$eval('.value',el=>el.textContent) === '≈ 367.25 AED');
   check('15 no page errors without a connection', errorsOffline.length === 0, errorsOffline.join(' | '));
 } else {
   check('13 no page errors or failed requests', problems.length === 0, problems.join(' | '));

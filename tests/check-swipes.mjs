@@ -1,3 +1,5 @@
+import { regions } from '../calculator/currencies.js';
+
 // No pointer clicks. Exercise the same keys the display receives, including
 // the case where a history change resets focus to the document or Back.
 export async function checkSwipes(browser, url, check) {
@@ -119,7 +121,31 @@ export async function checkSwipes(browser, url, check) {
     await press('ArrowRight','Enter'); await wait('from');
     await loop('Currency');
     await key('Enter'); await wait('pick-EUR');
-    await loop('all 30 currencies');
+    await loop('quick currencies and regions');
+    await press('ArrowRight','ArrowRight');
+    const label = await page.$eval('#currency-name', el => el.textContent);
+    check('25 two swipes from EUR highlight AED and show its name',
+      await id() === 'pick-AED' && /dirham/i.test(label), label);
+    await key('Enter'); await wait('from');
+    const amount = await page.$eval('#sheet .sub', el => el.textContent);
+    check('25 selecting AED updates the amount and restores From',
+      amount.includes('AED') && await id() === 'from', amount);
+    await key('Enter'); await wait('pick-AED');
+    for (let i=0; i<18 && await id() !== 'region-europe'; i++) await key('ArrowRight');
+    for (const [index, region] of regions.entries()) {
+      if (index) await key('ArrowRight');
+      await wait('region-' + region.id);
+      await key('Enter');
+      for (const [i,codes] of region.ranges.entries()) {
+        if (i) {
+          // From the top-left currency, move up to the two range buttons.
+          await press('ArrowUp','ArrowRight','Enter');
+        }
+        await wait('pick-' + codes[0]);
+        await loop(region.title + ' currencies starting at ' + codes[0]);
+      }
+      await key('Escape'); await wait('region-' + region.id);
+    }
     await key('Escape'); await wait('from'); await backToHome('fx');
   } finally { await context.close(); }
 }

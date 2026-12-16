@@ -2,6 +2,7 @@ import { createState, press, write, view, save, restore, evaluate, format } from
 import { bindNavigation } from './nav.js';
 import { groups } from './units.js';
 import { refreshRates } from './rates.js';
+import { currencyName, regions } from './currencies.js';
 import { scientific, science } from './tools.js';
 import { deals, outcome, pairKey, pairName, screen, settings } from './screens.js';
 import { parseConversion } from './query.js';
@@ -84,12 +85,15 @@ window.addEventListener('resize', () => {
   else display();
 });
 // Keep the currency grid compact. Show the selected code's name in one line.
-const currencyNames = Intl.DisplayNames && new Intl.DisplayNames('en', {type:'currency'});
 sheet.addEventListener('focusin', e => {
   const label = byId('currency-name');
-  if (!label || !currencyNames) return;
-  const code = e.target.textContent;
-  label.textContent = /^[A-Z]{3}$/.test(code) ? currencyNames.of(code) : 'ECB reference currencies';
+  if (!label) return;
+  const [type, value] = e.target.dataset.action.split('-');
+  const region = regions.find(r => r.id === value);
+  if (type === 'pick') label.textContent = currencyName(value);
+  else if (region) label.textContent = region.title + ' · ' + region.ranges.flat().length + ' currencies';
+  else if (type === 'range') label.textContent = 'Select a range of currency codes';
+  else label.textContent = s.region ? 'Back to regions' : 'Back to Currency';
   fit(label);
 });
 
@@ -108,6 +112,12 @@ function openPage(page, focus) {
 }
 function back(all = false) {
   if (returning || !path.length) return;
+  // Regions filter the same picker so they never need a sixth history entry.
+  if (!all && s.region) {
+    const focus = 'region-' + s.region.id;
+    s.region = null;
+    return render(focus);
+  }
   returning = true;
   history.go(all ? -path.length : -1);
 }
@@ -120,6 +130,7 @@ window.addEventListener('popstate', e => {
   }
   const parent = path[depth];
   path.length = depth;
+  s.region = null;
   s.page = parent.page;
   if (s.page === 'more' || s.page === 'pins') s.amount = parent.amount;
   s.notice = '';
@@ -293,7 +304,17 @@ function action(id) {
         case 'edit': return editor(value);
         case 'math': return use(scientific(value,s.amount), science.find(i => i.id === value).title);
         case 'category': case 'deal': setCategory(value); return back();
+        case 'region': case 'range': {
+          const current = s.pair[s.page];
+          if (type === 'region') {
+            s.region = regions.find(r => r.id === value);
+            s.rangeIndex = Math.max(0, s.region.ranges.findIndex(list => list.includes(current)));
+          } else s.rangeIndex = Number(value);
+          const codes = s.region.ranges[s.rangeIndex];
+          return render('pick-' + (codes.includes(current) ? current : codes[0]));
+        }
         case 'pick': {
+          s.region = null;
           const other = s.page === 'from' ? 'to' : 'from';
           if (s.pair[other] === value) s.pair[other] = s.pair[s.page];
           s.pair[s.page] = value;

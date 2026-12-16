@@ -3,6 +3,7 @@
 import { format } from './calc.js';
 import { groups, convert } from './units.js';
 import { getRates, fx } from './rates.js';
+import { regions, quickCodes, currencyAmount } from './currencies.js';
 import { science, trade } from './tools.js';
 
 const currency = {
@@ -85,7 +86,7 @@ const applyRow = error => grid(2, [
 function compute(s) {
   try { return outcome(s); } catch (e) { return {error:e.message}; }
 }
-const rateInfo = s => `ECB · ${getRates().date} · ${s.refresh}`;
+const rateInfo = s => `Frankfurter · ${getRates().date} · ${s.refresh}`;
 
 function converter(s) {
   const forex = s.page === 'fx';
@@ -94,7 +95,7 @@ function converter(s) {
   const a = unit(p.id, p.from), b = unit(p.id, p.to);
   const pinned = s.prefs.pins.some(x => pairKey(x) === pairKey(p));
   const {result, error} = compute(s);
-  const value = error ? '' : forex ? '≈ ' + price(result) : reading(result,p.id);
+  const value = error ? '' : forex ? '≈ ' + currencyAmount(result,p.to) : reading(result,p.id);
   const control = forex ? button('refresh', rateInfo(s) + '  ↻', 'accent cycle refresh') : cycle(g.title);
   const detail = forex ? `1 ${a.symbol} ≈ ${Number(fx(1,p.from,p.to).toPrecision(6))} ${b.symbol}`
     : `${a.label}  →  ${b.label}`;
@@ -126,6 +127,21 @@ function shopping(s) {
     grid(controls.length, controls) + applyRow(error) + foot('Select the percentage to enter an exact value'));
 }
 
+function currencyPicker(s, title) {
+  const selected = s.pair[s.page];
+  const codes = list => grid(5, list.map(code =>
+    button('pick-' + code, code, selected === code ? 'chosen' : '')), 'dense grow');
+  const name = '<p class="foot fit" id="currency-name">Select a currency</p>';
+  if (!s.region) {
+    return layout(title, codes(quickCodes(s.prefs)) + foot('Browse by region') +
+      grid(2, regions.map(r => button('region-' + r.id, r.title, 'accent')), 'dense grow regions') + name);
+  }
+  const {ranges} = s.region;
+  const filters = ranges.length === 1 ? '' : grid(2, ranges.map((list,i) =>
+    button('range-' + i, list[0] + ' – ' + list.at(-1), i === s.rangeIndex ? 'chosen' : '')));
+  return layout(s.region.title, filters + codes(ranges[s.rangeIndex]) + name);
+}
+
 function picker(s) {
   if (s.page === 'categories') {
     return layout('Unit types', grid(3, groups.map(g => button('category-' + g.id, g.title,
@@ -135,13 +151,12 @@ function picker(s) {
     return layout('Deals & bills', grid(2, deals.map(([id,label]) => button('deal-' + id, label,
       s.deal === id ? 'chosen' : '')), 'grow'));
   }
-  const {units} = group(s.pair.id);
-  const forex = s.pair.id === 'fx';
   const title = s.page === 'from' ? 'Convert from' : 'Convert to';
-  return layout(title, grid(forex ? 5 : 2, units.map(u =>
-    button('pick-' + u.id, u.symbol + (forex ? '' : `<small>${u.label}</small>`),
-      s.pair[s.page] === u.id ? 'chosen' : '')), 'grow dense') +
-    (forex ? '<p class="foot fit" id="currency-name">ECB reference currencies</p>' : ''));
+  if (s.pair.id === 'fx') return currencyPicker(s, title);
+  const {units} = group(s.pair.id);
+  return layout(title, grid(2, units.map(u =>
+    button('pick-' + u.id, u.symbol + `<small>${u.label}</small>`,
+      s.pair[s.page] === u.id ? 'chosen' : '')), 'grow dense'));
 }
 
 function more(s) {
@@ -164,7 +179,7 @@ function favorites(s) {
     let value;
     try {
       const n = valueOf(s.amount,p);
-      value = (p.id === 'fx' ? '≈ ' + price(n) : reading(n,p.id)) + ' ' + b;
+      value = (p.id === 'fx' ? '≈ ' + currencyAmount(n,p.to) : reading(n,p.id)) + ' ' + b;
     } catch (e) { value = e.message; }
     return button('favorite-' + i, `<small>${a} → ${b}</small><strong class="fit">${value}</strong>`, 'favorite');
   });

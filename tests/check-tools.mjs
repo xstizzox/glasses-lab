@@ -1,4 +1,5 @@
 import { getRates } from '../calculator/rates.js';
+import { regions } from '../calculator/currencies.js';
 import { groups } from '../calculator/units.js';
 
 // Runs in the calculator's normal origin and uses its existing service worker.
@@ -98,7 +99,7 @@ export async function checkTools(page, check, shot) {
     if (!req.url().startsWith('https://api.frankfurter.dev/')) return req.continue();
     requests.push(req.url());
     const {date, rates} = getRates();
-    const body = Object.entries(rates).map(([quote,rate])=>({date,base:'EUR',quote,rate}));
+    const body = Object.entries(rates).map(([quote,rate])=>({date,base:'USD',quote,rate}));
     await req.respond({status:200, headers:{'Access-Control-Allow-Origin':'*'}, contentType:'application/json',
       body:JSON.stringify(fail ? [] : body)});
   }
@@ -112,6 +113,22 @@ export async function checkTools(page, check, shot) {
   await layout('FX picker');
   check('18 full currency name shown on focus', (await read('#currency-name')).includes('Euro'));
   await shot('12-codes');
+  for (const region of regions) {
+    await action('region-' + region.id);
+    for (const [i,codes] of region.ranges.entries()) {
+      if (i) await action('range-' + i);
+      await layout(region.title + ' ' + i);
+      const visible = await page.$$eval('[data-action^="pick-"]', buttons => buttons.map(b => b.textContent));
+      check('18 all codes in ' + region.title + ' ' + codes[0], visible.join() === codes.join());
+      if (region.id === 'africa' && i === 0) await shot('12-africa');
+    }
+    await key('Escape');
+    check('18 Back restores ' + region.title, await id() === 'region-' + region.id);
+  }
+  await action('region-africa'); await action('range-1'); await action('pick-ZWG'); await title('Currency');
+  check('18 choosing a regional code returns directly to From', await id() === 'from' && await read('.sub') === '46 ZWG');
+  await action('from');
+  check('18 the current pair is always in the shortcuts', await id() === 'pick-ZWG');
   await action('pick-USD'); await title('Currency');
   await action('to'); await action('pick-GBP'); await title('Currency');
   check('18 currency pair changed', (await read('.value')).endsWith(' GBP') && await read('.sub') === '46 USD' && previous !== await read('.value'));
@@ -119,7 +136,7 @@ export async function checkTools(page, check, shot) {
   await action('refresh');
   await page.waitForFunction(() => document.querySelector('.foot')?.textContent.includes('failed'));
   check('18 invalid refresh preserves dated table, no amounts in URLs', requests.length === 2 &&
-    requests.every(u => u === 'https://api.frankfurter.dev/v2/providers/ecb/rates') && (await read('.refresh')).includes(getRates().date) && (await read('.value')).includes('GBP'));
+    requests.every(u => u === 'https://api.frankfurter.dev/v2/rates?base=USD') && (await read('.refresh')).includes(getRates().date) && (await read('.value')).includes('GBP'));
   await action('back'); await home();
   await page.click('#more'); await shot('13-more'); await layout('More');
   await action('mem-save'); await action('pins');

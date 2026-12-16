@@ -28,6 +28,9 @@ test('currencies are limited to supported codes and specific names', () => {
   expect('90 USD to EUR', 90, 'fx', 'USD', 'EUR');
   expect('120 - 25% usd in euros', 90, 'fx', 'USD', 'EUR');
   expect('12 € to US dollars', 12, 'fx', 'EUR', 'USD');
+  expect('100 USD to Dubai', 100, 'fx', 'USD', 'AED');
+  expect('99 UAE dirhams in euros', 99, 'fx', 'AED', 'EUR');
+  assert.equal(parseConversion('5 dirhams to EUR'), null);
   for (const code of Object.keys(getRates().rates)) {
     if (code !== 'EUR') expect('15' + code + '→eur', 15, 'fx', code, 'EUR');
   }
