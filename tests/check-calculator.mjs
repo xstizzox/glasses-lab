@@ -114,7 +114,7 @@ async function writeText(value, event) {
 
 // Before the first visit: an old cache of this app and a cache of some other app on the same address.
 await page.goto(`${base}__blank`);
-await page.evaluate(async () => { await caches.open('calculator-v0'); await caches.open('pet-v1'); });
+await page.evaluate(async () => { await caches.open('calculator-v3'); await caches.open('pet-v1'); });
 
 const response = await page.goto(base, { waitUntil: 'load' });
 check('page loads', response.status() === 200, String(response.status()));
@@ -275,14 +275,14 @@ if (response.status() === 200) {
     if (!registration) return { supported: true, ready: false, names: await caches.keys() };
     for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i += 1) await new Promise((r) => setTimeout(r, 100));
     const names = await caches.keys();
-    const saved = names.includes('calculator-v3')
-      ? (await (await caches.open('calculator-v3')).keys()).map((r) => new URL(r.url).pathname.replace(/^.*\/calculator\//, '')).sort()
+    const saved = names.includes('calculator-v4')
+      ? (await (await caches.open('calculator-v4')).keys()).map((r) => new URL(r.url).pathname.replace(/^.*\/calculator\//, '')).sort()
       : [];
     return { supported: true, ready: true, scope: new URL(registration.scope).pathname, controlled: Boolean(navigator.serviceWorker.controller), names, saved };
   });
   check('15 the offline helper covers the calculator and nothing else', helper.ready === true && helper.scope === `${MOUNT}/calculator/` && helper.controlled === true, JSON.stringify(helper));
   check('15 the app files are saved on the device', ['', 'app.js', 'calc.js', 'favicon.png', 'icon.png', 'index.html', 'nav.js', 'style.css', 'screens.js', 'tools.js', 'units.js', 'rates.js', 'query.js'].every((f) => (helper.saved || []).includes(f)), JSON.stringify(helper.saved));
-  check('15 an old calculator cache is cleared, another app\'s cache is left alone', (helper.names || []).includes('calculator-v3') && !(helper.names || []).includes('calculator-v0') && (helper.names || []).includes('pet-v1'), JSON.stringify(helper.names));
+  check('15 an old calculator cache is cleared, another app\'s cache is left alone', (helper.names || []).includes('calculator-v4') && !(helper.names || []).includes('calculator-v3') && (helper.names || []).includes('pet-v1'), JSON.stringify(helper.names));
 
   requests.length = 0;
   await page.reload({ waitUntil: 'load' });

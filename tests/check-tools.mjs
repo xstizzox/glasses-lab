@@ -69,7 +69,7 @@ export async function checkTools(page, check, shot) {
   await action('back'); await home();
 
   await press('Delete','1','2','0');
-  await page.click('#deals');
+  await page.click('#more'); await action('deals');
   await layout('Deals');
   await shot('9-deals');
   check('17 sale price and savings', await read('.value') === '90.00' && (await read('.detail')).includes('30.00'));
@@ -136,9 +136,9 @@ export async function checkTools(page, check, shot) {
   await key('Escape'); await title('More'); await action('mem-save');
   check('19 leaving a favourite drops its edited amount', await read('#memory') === '46');
   await key('Escape'); await home();
-  await page.click('#more'); await action('science'); await shot('15-science'); await layout('Scientific');
+  await page.click('#science'); await shot('15-science'); await layout('Scientific');
   await action('math-square'); await home();
-  check('19 scientific square', await read('#answer') === '2116');
+  check('19 scientific square returns to the Scientific shortcut', await read('#answer') === '2116' && await id() === 'science');
   await page.click('#more'); await action('private');
   await layout('Private'); await action('back'); await home();
   await press('Delete','9','8','7');

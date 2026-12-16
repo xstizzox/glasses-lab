@@ -92,8 +92,8 @@ small { font-size: .79rem; font-weight: 500; }
 #pad .op, .equals { font-size: 1.56rem; }
 #shortcuts button { font-size: .88rem; color: #d7dcff; background-color: #1c2039; border-color: #6b78a7; }
 #shortcuts svg { color: #b0bfff; width: .98rem; }
-#shortcuts #fx { font-size: .82rem; gap: .13rem; }
-#shortcuts #fx svg { width: .86rem; }
+#shortcuts :is(#fx, #science) { font-size: .82rem; gap: .13rem; }
+#shortcuts :is(#fx, #science) svg { width: .86rem; }
 #pad svg { width: 1.42rem; height: 1.42rem; stroke-width: 1.7; }
 /* Native text input is the system handwriting and dictation entry point. */
 #pencil {

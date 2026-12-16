@@ -147,7 +147,7 @@ function picker(s) {
 function more(s) {
   const priv = s.prefs.private;
   return layout('More',
-    grid(2, [button('science','Scientific','accent'),button('pins','★ Favourites','accent')]) +
+    grid(2, [button('deals','Deals & bills','accent'),button('pins','★ Favourites','accent')]) +
     `<div class="note-box">Memory <span class="fit" id="memory">${s.memory === null ? 'Empty' : format(s.memory)}</span></div>` +
     grid(4, [['save','MS'],['recall','MR'],['add','M+'],['clear','MC']].map(([id,name]) =>
       button('mem-' + id,name,'',s.memory === null && ['clear','recall'].includes(id) ? 'disabled' : ''))) +

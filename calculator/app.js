@@ -171,7 +171,7 @@ keys.addEventListener('click', e => {
     return;
   }
   s.amount = result.value;
-  openPage(key.id, {units:'cycle', fx:'from', deals:'cycle', more:'science'}[key.id]);
+  openPage(key.id, {units:'cycle', fx:'from', science:'math-sqrt', more:'deals'}[key.id]);
 });
 function readPencil() {
   clearTimeout(pause);
@@ -265,7 +265,8 @@ function action(id) {
     case 'plus': case 'minus':
       s.percents[s.deal] = Math.max(0,Number(format(s.percents[s.deal] + (id === 'plus' ? 1 : -1))));
       break;
-    case 'science': case 'pins': return openPage(id);
+    case 'deals': return openPage(id,'cycle');
+    case 'pins': return openPage(id);
     case 'private':
       if (prefs.private) clearSession();
       prefs.private = !prefs.private;

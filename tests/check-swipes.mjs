@@ -24,7 +24,7 @@ export async function checkSwipes(browser, url, check) {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 
     const grid = [
-      ['units','fx','deals','more'], ['clear','back','%','/'], ['7','8','9','*'],
+      ['units','fx','science','more'], ['clear','back','%','/'], ['7','8','9','*'],
       ['4','5','6','-'], ['1','2','3','+'], ['pencil','0','.','='],
     ];
     const failures = [];
@@ -64,9 +64,25 @@ export async function checkSwipes(browser, url, check) {
       check('24 horizontal swipes traverse ' + name, controls.length > 1 && !mismatches.length,
         JSON.stringify(mismatches.slice(0,4)));
     }
-    const back = async () => { await key('Escape'); await page.waitForSelector('#home',{visible:true,timeout:3000}); };
+    async function backToHome(shortcut) {
+      await key('Escape');
+      await page.waitForSelector('#home',{visible:true,timeout:3000});
+      await frames();
+      const got = await id();
+      check('25 Back restores the ' + shortcut + ' shortcut', got === shortcut, got);
+    }
+
+    // From 5, go straight to Scientific, then return to its home shortcut.
     await press('ArrowUp','ArrowUp','ArrowUp','ArrowRight','Enter');
-    await wait('cycle');
+    await wait('math-sqrt');
+    await loop('Scientific');
+    await backToHome('science');
+
+    // Deals now lives under More. Returning must land on Deals, so one
+    // right swipe reaches Favourites without visiting the keypad again.
+    await press('ArrowRight','Enter'); await wait('deals');
+    await loop('More with disabled memory actions');
+    await key('Enter'); await wait('cycle');
     await page.evaluate(() => {
       document.activeElement.blur();
       document.querySelector('#sheet button').focus();
@@ -86,15 +102,12 @@ export async function checkSwipes(browser, url, check) {
     await press('ArrowUp','Enter'); await wait('deal-discount');
     await loop('deal list');
     await key('Escape'); await wait('cycle');
-    await back();
-    await press('ArrowRight','Enter'); await wait('science');
-    await loop('More with disabled memory actions');
-    await key('Enter'); await wait('math-sqrt');
-    await loop('Scientific');
-    await key('Escape'); await wait('science');
+    await key('Escape'); await wait('deals');
+    await frames();
+    check('25 Back from Deals restores Deals in More', await id() === 'deals',await id());
     await press('ArrowRight','Enter'); await wait('favorite-0');
     await loop('Favourites');
-    await key('Escape'); await wait('pins'); await back();
+    await key('Escape'); await wait('pins'); await backToHome('more');
     await press('ArrowRight','Enter'); await wait('cycle');
     await loop('Units');
     await key('Enter'); await wait('category-temperature');
@@ -102,10 +115,11 @@ export async function checkSwipes(browser, url, check) {
     await key('Escape'); await wait('cycle');
     await press('ArrowDown','ArrowLeft','Enter'); await wait('pick-c');
     await loop('temperature picker');
-    await key('Escape'); await wait('from'); await back();
+    await key('Escape'); await wait('from'); await backToHome('units');
     await press('ArrowRight','Enter'); await wait('from');
     await loop('Currency');
     await key('Enter'); await wait('pick-EUR');
     await loop('all 30 currencies');
+    await key('Escape'); await wait('from'); await backToHome('fx');
   } finally { await context.close(); }
 }
