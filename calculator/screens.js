@@ -68,7 +68,11 @@ const grid = (cols, items, cls = '') =>
 const foot = text => `<p class="foot">${text}</p>`;
 const layout = (title, body, extra = '') =>
   `<header>${button('back', '‹ Back', 'plain')}<h1>${title}</h1>${extra}</header><div class="stack">${body}</div>`;
-const cycle = label => button('cycle', `<span>‹</span>${label}<span>›</span>`, 'cycle accent');
+const cycle = label => grid(3, [
+  button('previous','‹','big accent','aria-label="Previous category"'),
+  button('cycle',label,'accent'),
+  button('next','›','big accent','aria-label="Next category"'),
+], 'categories');
 const readout = (a, b, c, error = '') =>
   `<div class="result" aria-live="polite">
     <p class="sub fit">${a}</p>
@@ -102,7 +106,7 @@ function converter(s) {
       button('swap', '⇄', 'reverse', 'aria-label="Swap units"'),
       button('to', `<small>To</small>${b.symbol}`, 'pair tall'),
     ], 'switch') +
-    applyRow(error) + foot(s.notice || (forex ? 'Reference rates · Tap the date to refresh' : 'Swipe the category or select it to see all')),
+    applyRow(error) + foot(s.notice || (forex ? 'Reference rates · Tap the date to refresh' : 'Select the category name to see all units')),
     button('pin', pinned ? '★ Pinned' : '☆ Pin', pinned ? 'accent' : ''));
 }
 

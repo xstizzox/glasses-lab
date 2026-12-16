@@ -4,6 +4,7 @@
 //   node tests/check-calculator.mjs [screenshot-folder]
 
 import { checkTools } from './check-tools.mjs';
+import { checkSwipes } from './check-swipes.mjs';
 import puppeteer from 'puppeteer-core';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -57,7 +58,7 @@ const base = `http://127.0.0.1:${server.address().port}${MOUNT}/calculator/`;
 
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'),
-  args: ['--no-sandbox', '--enable-spatial-navigation'],
+  args: ['--no-sandbox', ...(process.env.PLAIN_CHROME ? [] : ['--enable-spatial-navigation'])],
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 600, height: 600 });
@@ -274,14 +275,14 @@ if (response.status() === 200) {
     if (!registration) return { supported: true, ready: false, names: await caches.keys() };
     for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i += 1) await new Promise((r) => setTimeout(r, 100));
     const names = await caches.keys();
-    const saved = names.includes('calculator-v2')
-      ? (await (await caches.open('calculator-v2')).keys()).map((r) => new URL(r.url).pathname.replace(/^.*\/calculator\//, '')).sort()
+    const saved = names.includes('calculator-v3')
+      ? (await (await caches.open('calculator-v3')).keys()).map((r) => new URL(r.url).pathname.replace(/^.*\/calculator\//, '')).sort()
       : [];
     return { supported: true, ready: true, scope: new URL(registration.scope).pathname, controlled: Boolean(navigator.serviceWorker.controller), names, saved };
   });
   check('15 the offline helper covers the calculator and nothing else', helper.ready === true && helper.scope === `${MOUNT}/calculator/` && helper.controlled === true, JSON.stringify(helper));
   check('15 the app files are saved on the device', ['', 'app.js', 'calc.js', 'favicon.png', 'icon.png', 'index.html', 'nav.js', 'style.css', 'screens.js', 'tools.js', 'units.js', 'rates.js', 'query.js'].every((f) => (helper.saved || []).includes(f)), JSON.stringify(helper.saved));
-  check('15 an old calculator cache is cleared, another app\'s cache is left alone', (helper.names || []).includes('calculator-v2') && !(helper.names || []).includes('calculator-v0') && (helper.names || []).includes('pet-v1'), JSON.stringify(helper.names));
+  check('15 an old calculator cache is cleared, another app\'s cache is left alone', (helper.names || []).includes('calculator-v3') && !(helper.names || []).includes('calculator-v0') && (helper.names || []).includes('pet-v1'), JSON.stringify(helper.names));
 
   requests.length = 0;
   await page.reload({ waitUntil: 'load' });
@@ -290,6 +291,7 @@ if (response.status() === 200) {
   // 13. Nothing went wrong along the way (checked before the connection is cut on purpose)
   check('13 no page errors or failed requests', problems.length === 0, problems.join(' | '));
   await checkTools(page, check, shot);
+  await checkSwipes(browser, base, check);
   check('21 no browser errors in calculator tools', problems.length === 0, problems.join(' | '));
   const errorsOffline = [];
   page.on('pageerror', (e) => errorsOffline.push(e.message));

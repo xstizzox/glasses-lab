@@ -123,7 +123,8 @@ h1 { font-size: 1.15rem; font-weight: 650; letter-spacing: -.025em; }
 .grid.switch { grid-template-columns: 1fr 3.1rem 1fr; }
 .stack .row { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
 .cycle { justify-content: space-between; width: 100%; padding: 0 .7rem; min-height: 2.62rem; }
-.cycle span { font-size: 1.3rem; color: var(--mint); }
+.grid.categories { grid-template-columns: 3rem 1fr 3rem; }
+.categories .big { font-size: 1.55rem; }
 .result { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: .23rem; min-height: 0; padding: 0 .24rem; text-align: right; }
 .result .value { display:block; font-size: 2.5rem; font-weight: 650; letter-spacing: -.03em; line-height: 1.36; }
 .result p { flex-shrink: 0; }

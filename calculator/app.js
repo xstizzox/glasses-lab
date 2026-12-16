@@ -1,5 +1,5 @@
 import { createState, press, write, view, save, restore, evaluate, format } from './calc.js';
-import { wrapTarget, moveInSheet } from './nav.js';
+import { bindNavigation } from './nav.js';
 import { groups } from './units.js';
 import { refreshRates } from './rates.js';
 import { scientific, science } from './tools.js';
@@ -8,6 +8,8 @@ import { parseConversion } from './query.js';
 
 const byId = id => document.getElementById(id);
 const home = byId('home'), sheet = byId('sheet'), pencil = byId('pencil');
+const keys = byId('keys');
+const focusDestination = bindNavigation(keys, sheet);
 const STORE = 'calculator:state';
 const PREFS = 'calculator:preferences';
 function saved(key) {
@@ -69,12 +71,12 @@ function render(focus) {
     sheet.replaceChildren();
     display();
     const key = [...home.querySelectorAll('button,input')].find(el => (el.dataset.key || el.id) === focus);
-    (key || home.querySelector('[data-key="5"]')).focus();
+    focusDestination(key || home.querySelector('[data-key="5"]'));
   } else {
     sheet.innerHTML = screen(s);
     sheet.querySelectorAll('.fit').forEach(fit);
     const buttons = [...sheet.querySelectorAll('button:enabled')];
-    (buttons.find(b => b.dataset.action === focus) || buttons[1] || buttons[0]).focus();
+    focusDestination(buttons.find(b => b.dataset.action === focus) || buttons[1] || buttons[0]);
   }
 }
 window.addEventListener('resize', () => {
@@ -95,7 +97,7 @@ sheet.addEventListener('focusin', e => {
 // keypad → More → favourites → conversion → picker (five entries).
 const path = [];
 let returning = false;
-history.replaceState({depth:0}, '');
+if (history.state?.depth) history.replaceState({depth:0}, '');
 function openPage(page, focus) {
   path.push({ page:s.page, focus:activeId(), amount:s.amount });
   history.pushState({depth:path.length}, '');
@@ -149,17 +151,9 @@ async function requestRates(force = false) {
 }
 
 // The calculator and shortcut row share one four-column surface.
-const keys = byId('keys');
 keys.addEventListener('keydown', e => {
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
-  const controls = [...keys.querySelectorAll('button, input')];
-  const index = controls.indexOf(e.target);
-  const step = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-4, ArrowDown:4}[e.key];
-  if (step && index >= 0) {
-    e.preventDefault();
-    const target = wrapTarget(index, e.key, 4, controls.length) ?? index + step;
-    controls[target].focus();
-  } else if (e.target === pencil) {
+  if (e.target === pencil) {
     if (e.key === 'Enter' && pencil.value) { e.preventDefault(); readPencil(); }
   } else if (/^[0-9.,+*/%=-]$/.test(e.key) || ['Backspace','Delete'].includes(e.key)) {
     e.preventDefault();
@@ -214,7 +208,7 @@ function cycle(delta) {
   const i = list.indexOf(shop ? s.deal : prefs.unit);
   setCategory(list[(i + delta + list.length) % list.length]);
   s.notice = '';
-  render('cycle');
+  render(delta < 0 ? 'previous' : 'next');
 }
 function pin(pair) {
   const index = prefs.pins.findIndex(p => pairKey(p) === pairKey(pair));
@@ -257,6 +251,8 @@ function action(id) {
     case 'back': return back();
     case 'use': return use(outcome(s).result, s.page === 'deals' ? deals.find(([key]) => key === s.deal)[1] : pairName(p));
     case 'refresh': return requestRates(true);
+    case 'previous': return cycle(-1);
+    case 'next': return cycle(1);
     case 'cycle': return s.page === 'units' ? openPage('categories','category-' + prefs.unit) : openPage('offers','deal-' + s.deal);
     case 'from': case 'to':
       s.pair = p;
@@ -326,12 +322,7 @@ sheet.addEventListener('click', e => {
   }
 });
 sheet.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { e.preventDefault(); back(); return; }
-  if (!e.key.startsWith('Arrow')) return;
-  e.preventDefault();
-  if (activeId() === 'cycle' && ['ArrowLeft','ArrowRight'].includes(e.key)) {
-    cycle(e.key === 'ArrowLeft' ? -1 : 1);
-  } else moveInSheet(sheet, e.target, e.key);
+  if (e.key === 'Escape') { e.preventDefault(); back(); }
 });
 
 function clearSession() {

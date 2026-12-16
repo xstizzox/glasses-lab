@@ -33,9 +33,9 @@ export async function checkTools(page, check, shot) {
   await layout('Units');
   check('16 converts 100 Celsius', (await read('.value')) === '212 °F');
   await shot('6-units');
-  await key('ArrowRight');
-  check('16 swipe to length, same input', (await read('.sub')) === '100 km');
-  await key('ArrowLeft');
+  await press('ArrowRight','Enter');
+  check('16 select next category, same input', (await read('.sub')) === '100 km');
+  await press('ArrowLeft','ArrowLeft','Enter','ArrowRight');
   await key('Enter');
   await title('Unit types');
   await layout('Unit types');
