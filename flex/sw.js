@@ -1,8 +1,8 @@
 // Only cache the public Flex shell. The same origin also hosts other apps.
-const CACHE = 'flex-v1';
+const CACHE = 'flex-v2';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'motion.js', 'routine.js', 'art.js',
-  'icon.png', '.well-known/icon.png', '.well-known/meta-wearables-manifest.json',
+  'tracker.js', 'gauge.js', 'icon.png', '.well-known/icon.png', '.well-known/meta-wearables-manifest.json',
 ];
 const assets = new Set(FILES.map(file => new URL(file, self.registration.scope).href));
 const waitForNetwork = 1200;

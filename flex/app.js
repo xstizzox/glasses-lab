@@ -1,5 +1,7 @@
 import { moves, routines, newBreak, nextStep, confirmStretch, cueFor, STEP_MS, clock, dayKey, weekKeys, recentDays, record } from './routine.js';
 import { requestMotion, watchMotion } from './motion.js';
+import { assess, createTracker, targetFor } from './tracker.js';
+import { mountGauge } from './gauge.js';
 import { illustration } from './art.js';
 
 const root = document.querySelector('#app');
@@ -12,6 +14,7 @@ const symbols = {
   mute:'M3 9h4l5-4v14l-5-4H3ZM16 9l6 6m0-6-6 6',
   timer:'M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM10 2h4M12 14l3-4',
   motion:'M1 12h5l4-9 4 18 4-9h5', check:'M3 13l6 6L21 5',
+  alert:'M12 3 22 21H2ZM12 10v4m0 3v.1',
   again:'M4 10a8 8 0 1 1 2 8M3 4v7h7', home:'M3 11l9-8 9 8v10h-6v-7H9v7H3Z',
 };
 function icon(key) {
@@ -24,7 +27,7 @@ const backBtn = btn('back',icon('back'),'round','Back');
 const header = title => `<header>${backBtn}<h1>${title}</h1></header>`;
 const plural = n => n === 1 ? 'break' : 'breaks';
 
-let screen, index = 0, session, phaseTimer, detach, epoch = 0, reading;
+let screen, index = 0, session, phaseTimer, detach, epoch = 0;
 let lastFocus, audio, log = {}, sound = false, writable = true;
 const key = 'flex.week.v1', soundKey = 'flex.sound';
 try {
@@ -98,7 +101,6 @@ function choose(offset,focus) {
 function prepare() {
   const {title,steps} = routines[index];
   const hands = steps[0] === 'hands';
-  const subject = steps.length > 1 ? 'head and wrist' : steps[0];
   draw('prepare',`${header(title)}
     <div class="message">
       <h2>Stay seated</h2>
@@ -106,7 +108,7 @@ function prepare() {
     </div>
     <div class="notice">${icon(hands ? 'timer' : 'motion')}<p>${hands
       ? 'Follow the timer. Pinch Log as you relax to confirm each stretch. Fingers are not tracked.'
-      : 'Count '+subject+' movements locally. No readings are saved. If motion is unavailable, the timer continues.'}</p></div>
+      : 'Keep the white marker in green. Yellow means adjust. Red means off target. Readings stay on this device.'}</p></div>
     <div class="actions">
       ${hands?'':btn('track',icon('motion')+'Use motion','primary')}
       ${btn('timed',icon('timer')+(hands?'Begin · 20 sec':'Timer only'),hands?'primary':'')}
@@ -119,7 +121,7 @@ async function begin(motion) {
   tone(480);
   if (motion) {
     draw('request',`<div class="message"><h2>Motion access</h2>
-      <p>Allow access for on-device counting, or start with timed cues.</p></div>
+      <p>Allow access for live tracking, or start with timed cues.</p></div>
       <div class="actions">${btn('timed','Timer only','primary')}${btn('back','Back')}</div>`,'timed');
     const allowed = await requestMotion();
     if (ticket !== epoch || screen !== 'request') return;
@@ -139,7 +141,7 @@ function play() {
   stop();
   const s = session, kind = s.steps[s.index], tracking = s.tracking && kind !== 'hands';
   const ticket = epoch, baseCount = s.returns[kind] || 0;
-  reading = {status:tracking?'settling':'timed'};
+  let reading = {status:tracking?'settling':'timed'};
   draw('exercise',`
     <header><span class="ordinal">${s.index+1}/${s.steps.length}</span>
       <h1>${moves[kind].title}</h1><strong id="clock"></strong></header>
@@ -150,50 +152,72 @@ function play() {
     <div class="actions">${kind==='hands'?btn('log','Log'):''}${btn('pause',icon('pause')+'Pause')}${btn('skip',icon('next')+'Skip')}${btn('end',icon('end')+'Stop')}</div>`,kind==='hands'?'log':'pause');
   const bars = [...root.querySelectorAll('.rail i')];
   for (let i=0;i<s.index;i++) bars[i].style.setProperty('--progress',1);
+  let cue = cueFor(kind,0);
   if (tracking) {
+    const tracker = createTracker(kind);
     detach = watchMotion(kind, sample=>{
       if (epoch !== ticket) return;
       reading = sample;
-      if (sample.status === 'ready' || sample.status === 'away') s.tracked[kind] = true;
-      s.returns[kind] = baseCount + sample.count;
+      if (sample.status !== 'ready') return;
+      s.tracked[kind] = true;
+      const {count} = tracker.update(cue,sample);
+      if (baseCount + count > s.returns[kind]) tone(800);
+      s.returns[kind] = baseCount + count;
     });
   }
 
-  let previous = performance.now(), oldCue, oldPose, oldStatus;
+  let previous = performance.now(), oldCue, oldPose, oldStatus, paintGauge;
   // On resume the previous sensor reference is gone. Give the wearer a
   // moment to face forward or return the band to neutral before continuing.
-  let recenter = tracking && s.ms > 0;
-  const resumeDeadline = previous + 3000;
+  const resuming = tracking && s.ms > 0;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function tick() {
     if (epoch !== ticket) return;
     const now = performance.now(), elapsed = now - previous;
     previous = now;
     if (document.hidden || elapsed > 1800) return pause();
-    if (recenter && (reading.status !== 'settling' || now >= resumeDeadline)) recenter = false;
-    if (!recenter) s.ms += elapsed;
+    const settling = reading.status === 'settling';
+    // Never ask the wearer to turn while we are still measuring their zero.
+    if (!settling) s.ms += elapsed;
+    else if (!resuming) s.ms = Math.min(s.ms + elapsed, moves[kind].cues[1][0]*1000-1);
     if (s.ms >= STEP_MS) return advance(false);
-    const cue = cueFor(kind,recenter ? 0 : s.ms);
-    if (cue.i !== oldCue) {
-      if (oldCue !== undefined) tone(cue.i % 2 ? 600 : 440);
-      $('cue').textContent = cue.title;
-      $('hint').textContent = cue.hint;
+    cue = cueFor(kind,settling ? 0 : s.ms);
+    const live = reading.status === 'ready';
+    if (cue.i !== oldCue || live !== Boolean(paintGauge)) {
+      if (oldCue !== undefined && cue.i !== oldCue) tone(cue.i % 2 ? 600 : 440);
+      const target = live && targetFor(kind,cue);
+      $('cue').textContent = live ? target.title : cue.title;
+      $('hint').textContent = live ? target.label : cue.hint;
+      root.classList.toggle('live',live);
+      paintGauge = live && mountGauge($('guide'),kind,target);
+      oldPose = undefined;
       oldCue = cue.i;
     }
-    const pose = still ? moves[kind].cues[cue.i][3] : Math.round(cue.pose*50)/50;
-    if (pose !== oldPose) {
-      $('guide').innerHTML = illustration(kind,pose);
-      oldPose = pose;
+    if (live) {
+      const result = assess(kind,cue,reading);
+      paintGauge(result);
+      const count = s.returns[kind];
+      const status = result.level + result.message + count;
+      if (oldStatus !== status) {
+        const symbol = {green:'check',yellow:'motion',red:'alert'}[result.level];
+        $('signal').innerHTML = '<strong class="'+result.level+'">'+icon(symbol)+result.message+
+          '</strong><span>'+count+(count===1?' return':' returns')+'</span>';
+        oldStatus = status;
+      }
+    } else {
+      const pose = still ? cue.target : Math.round(cue.pose*50)/50;
+      if (pose !== oldPose) {
+        $('guide').innerHTML = illustration(kind,pose);
+        oldPose = pose;
+      }
     }
     bars[s.index].style.setProperty('--progress',s.ms / STEP_MS);
     const remain = clock(Math.ceil((STEP_MS - s.ms)/1000));
     if ($('clock').textContent !== remain) $('clock').textContent = remain;
-    const count = s.returns[kind];
-    const label = {
-      timed: 'Timed cues', settling: 'Finding centre…', unavailable: 'No signal · Timed cues',
-      ready: 'Centred', away: 'Movement detected',
+    if (live) return;
+    let status = {
+      timed: 'Timed cues', settling: 'Hold still · Finding centre…', unavailable: 'No signal · Timed cues',
     }[reading.status];
-    let status = label + (tracking && s.tracked[kind] ? ' · '+count+(count===1?' return':' returns') : '');
     if (kind === 'hands') {
       const logged = s.confirmations.has(cue.i);
       const canLog = !logged && (cue.i === 2 || cue.i === 4);
@@ -209,11 +233,11 @@ function play() {
       }
     }
     if (status !== oldStatus) {
-      $('signal').innerHTML = icon(s.tracked[kind] && reading.status!=='unavailable' ? 'motion' : 'timer') + status;
+      $('signal').innerHTML = icon(settling ? 'motion' : 'timer') + status;
       oldStatus = status;
     }
   }
-  phaseTimer = setInterval(tick,80);
+  phaseTimer = setInterval(tick,tracking ? 40 : 80);
   tick();
 }
 
@@ -231,13 +255,16 @@ function advance(skip) {
       tone(835);
     }
     const full = s.completed === s.steps.length;
-    const counts = Object.keys(s.tracked).map(k=>(k==='head'?'Head':'Wrist')+' '+s.returns[k]);
+    const counts = Object.keys(s.tracked).map(k=>{
+      const total = moves[k].cues.filter(c=>c[3]).length;
+      return (k==='head'?'Head':'Wrist')+' '+s.returns[k]+'/'+total;
+    });
     const confirmed = s.confirmations.size;
     draw('done',`<div class="art">${illustration('done')}</div>
       <div class="details">
-        <h1>${full?'Break complete':s.completed?'Short break':'Break skipped'}</h1>
-        <p>${clock(s.completed*STEP_MS/1000)} guided · ${s.completed} of ${s.steps.length} complete</p>
-        ${counts.length ? '<p class="feedback">Returns · '+counts.join(' · ')+'</p>' : ''}
+        <h1>${full?(counts.length?'Break summary':'Break complete'):s.completed?'Short break':'Break skipped'}</h1>
+        <p>${clock(s.completed*STEP_MS/1000)} guided · ${s.completed} of ${s.steps.length} steps</p>
+        ${counts.length ? '<p class="feedback">Matched · '+counts.join(' · ')+'</p>' : ''}
         ${confirmed ? '<p class="feedback">'+confirmed+' hand stretch'+(confirmed===1?'':'es')+' confirmed</p>' : ''}
         ${!counts.length && !confirmed || !writable ? '<p class="feedback">'+(s.completed ? (writable?'Added to today':'This visit only') : 'No time added')+'</p>' : ''}
       </div>
@@ -247,10 +274,12 @@ function advance(skip) {
 function pause() {
   stop();
   const s = session;
+  const kind = s.steps[s.index];
   draw('paused',`<div class="message">
-    <p>${moves[s.steps[s.index]].title}</p>
+    <p>${moves[kind].title}</p>
     <h1>Paused</h1>
-    <p>${clock(Math.ceil((STEP_MS-s.ms)/1000))} left in this step</p></div>
+    <p>${clock(Math.ceil((STEP_MS-s.ms)/1000))} left in this step</p>
+    ${s.tracking && kind!=='hands' ? '<p>'+(kind==='head'?'Face forward':'Start thumb up')+' and resume to reset the centre.</p>' : ''}</div>
     ${btn('resume',icon('play')+'Resume','primary large')}
     <div class="actions">${btn('skip','Skip step')}${btn('end','End break')}</div>`,'resume');
 }

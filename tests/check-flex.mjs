@@ -36,19 +36,20 @@ try {
       start(){device.started++;device.band=this;}
       stop(){device.stopped++;device.band=null;}
     };
-    device.advance=(ms,angle)=>{
+    device.advance=(ms,angle,tilt=0)=>{
       for(let elapsed=0;elapsed<ms;elapsed+=20){
         time+=20;
         if (typeof angle==='number') {
           if(device.band) {
-            const half=angle*Math.PI/360;
+            const half=angle*Math.PI/360, swing=tilt*Math.PI/360;
+            const a=Math.cos(half), b=Math.sin(half), c=Math.cos(swing), d=Math.sin(swing);
             device.band.timestamp=time;
-            device.band.quaternion=[Math.cos(half),0,Math.sin(half),0];
+            device.band.quaternion=[a*c,a*d,b*c,b*d];
             device.band.dispatchEvent(new Event('reading'));
           } else {
             const ev=new Event('deviceorientation');
             Object.defineProperty(ev,'timeStamp',{value:time});
-            window.dispatchEvent(Object.assign(ev,{absolute:false,alpha:(angle+360)%360}));
+            window.dispatchEvent(Object.assign(ev,{absolute:false,alpha:(angle+360)%360,beta:0,gamma:tilt}));
           }
         }
         for(const timer of timers.values()) if(time>=timer.next) {
@@ -66,18 +67,22 @@ try {
   const choose=async id=>{await wait(id);await page.click('#'+id);};
   const text=id=>page.$eval('#'+id,e=>e.textContent);
   const active=()=>page.evaluate(()=>document.activeElement.id);
-  const advance=(ms,angle)=>page.evaluate((ms,angle)=>window.testDevice.advance(ms,angle),ms,angle);
+  const advance=(ms,angle,tilt)=>page.evaluate((...args)=>window.testDevice.advance(...args),ms,angle,tilt);
+  const feedback=async(level,label)=>{
+    const current=await page.$eval('#signal strong',e=>[e.className,e.textContent]);
+    assert.deepEqual(current,[level,label]);
+  };
   const field=name=>page.evaluate(n=>window.testDevice[n],name);
   const state=()=>page.$eval('#app',el=>el.className);
   const fit=async()=>{
-    const overflow=await page.evaluate(()=>[...document.querySelectorAll('button,h1,h2,p,#app,.chart,.details,#signal')].filter(el=>{
+    const overflow=await page.evaluate(()=>[...document.querySelectorAll('button,h1,h2,p,#app,.chart,.details,#signal,.incline,.live #guide')].filter(el=>{
       const r=el.getBoundingClientRect();
       return r.x<0||r.right>innerWidth+.5||r.top<0||r.bottom>innerHeight+.5||
         el.scrollWidth-el.clientWidth>2 || (el.scrollHeight-el.clientHeight>2 && getComputedStyle(el).overflowY!=='visible');
     }).map(el=>[el.id||el.className||el.tagName,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]));
     assert.deepEqual(overflow,[],await state()+': '+JSON.stringify(overflow));
     const collisions = await page.evaluate(()=>{
-      const boxes=[...document.querySelectorAll('button,h1,h2,p,#signal')].map(e=>e.getBoundingClientRect());
+      const boxes=[...document.querySelectorAll('button,h1,h2,p,#signal,.incline,.dial')].map(e=>e.getBoundingClientRect());
       return boxes.some((r,i)=>boxes.slice(i+1).some(s=>s.top<r.bottom-1&&s.bottom>r.top+1&&s.left<r.right-1&&s.right>r.left+1));
     });
     assert.equal(collisions,false,await state()+' has overlapping text or buttons');
@@ -103,7 +108,20 @@ try {
   console.log('PASS Swipe, pinch, Back, pause, abort and timer-only mode.');
 
   await choose('start');await choose('track');await wait('pause');
-  await advance(2800,0);await advance(2700,17);await advance(4500,0);
+  await advance(2000,0);await feedback('green','Centred');await fit();
+  await advance(1200,0);assert.equal(await text('cue'),'Turn left slowly');
+  await advance(400,-16);await feedback('red','Wrong way');
+  assert.equal(await text('angle'),'16°');assert.equal(await text('direction'),'RIGHT');
+  assert.match(await page.$eval('#needle',el=>el.getAttribute('transform')),/^rotate\([1-9]/);
+  await advance(400,0);await advance(400,7);await feedback('yellow','Go left');
+  await advance(400,17,13);await feedback('red','Level your head');
+  assert.equal(await text('incline-value'),'13°');
+  await advance(400,17,7);await feedback('yellow','Level your head');
+  await advance(1400,17,3);await feedback('green','On target');
+  assert.equal(await text('direction'),'LEFT');
+  assert.match(await page.$eval('#needle',el=>el.getAttribute('transform')),/^rotate\(-/);
+  await advance(800,17,3);await feedback('yellow','Ease right');
+  await advance(2600,0);await feedback('green','Centred');
   assert.match(await text('signal'),/1 return$/);
   const remaining=await text('clock');
   await choose('pause');await choose('resume');await advance(600,0);
@@ -113,7 +131,9 @@ try {
   await advance(2100,-21);await advance(7000,0);
   assert.match(await text('signal'),/2 returns/);await fit();
   await advance(900,0);assert.equal(await field('started'),1);
-  await advance(3000,0);await advance(3200,29);await advance(3200,0);
+  await advance(3200,0);await advance(600,29,18);await feedback('red','Steady your arm');
+  await advance(2600,29);await feedback('green','On target');await fit();
+  await advance(3000,0);
   assert.match(await text('signal'),/1 return$/);
   await advance(10600,0);
   assert.equal(await field('stopped'),1);
@@ -126,7 +146,7 @@ try {
   assert.equal(await text('signal'),'Timed · 2 confirmed');await fit();
   await advance(3200);
   assert.equal(await state(),'done');await fit();
-  assert.match(await page.$eval('.details',el=>el.textContent),/Head 2.*Wrist 1.*2 hand stretches confirmed/s);
+  assert.match(await page.$eval('.details',el=>el.textContent),/Matched · Head 2\/2.*Wrist 1\/2.*2 hand stretches confirmed/s);
   await choose('back');await wait('start');assert.match(await text('today'),/1:00/);
   await choose('today');await fit();
   await choose('clear');await fit();await choose('cancel');await choose('back');await wait('start');
@@ -153,11 +173,20 @@ try {
   await choose('end');await wait('start');
   for(const size of [360,480,600]){
     await page.setViewport({width:size,height:size});await fit();
+    await choose('start');await choose('track');await advance(3200,0);
+    await advance(3600,-17);await feedback('red','Wrong way');await fit();
+    await advance(3600,0);assert.match(await text('signal'),/0 returns/);
+    await advance(800,0);await advance(4200,-17,13);await feedback('red','Level your head');await fit();
+    await advance(1600,0);assert.match(await text('signal'),/0 returns/);
+    await advance(500);assert.match(await text('signal'),/No signal/);
+    assert.equal(await page.$('#needle'),null);
+    await choose('end');await wait('start');
     await press('ArrowLeft');await choose('start');await wait('timed');await fit();
     assert.equal(await page.$('#track'),null);
     await choose('timed');await advance(4300);await fit();
     await choose('end');await wait('start');await press('ArrowRight');
   }
   assert.deepEqual(errors,[]);
+  console.log('PASS Live angle, wrong way, tilt, forearm swing and cue-specific scoring.');
   console.log('PASS Stale sensor fallback, hidden-page pause and 360–600px layouts.');
 } finally { await browser.close(); }

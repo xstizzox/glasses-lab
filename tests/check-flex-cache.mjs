@@ -9,7 +9,7 @@ import puppeteer from 'puppeteer-core';
 
 const root = new URL('../flex/', import.meta.url);
 const scope = '/glasses-lab/flex/';
-const modules = ['app.js', 'motion.js', 'routine.js', 'art.js'];
+const modules = ['app.js', 'motion.js', 'routine.js', 'art.js', 'tracker.js', 'gauge.js'];
 const assets = ['', 'index.html', 'style.css', ...modules, 'icon.png',
   '.well-known/icon.png', '.well-known/meta-wearables-manifest.json'];
 const types = {'.html':'text/html', '.css':'text/css', '.js':'text/javascript',

@@ -49,7 +49,7 @@ export function cueFor(kind, ms) {
   const [start, title, hint, target] = cues[i];
   const before = i ? cues[i - 1][3] : 0;
   const t = Math.max(0, Math.min(1, (ms / 1000 - start) / 2.4));
-  return { i, title, hint, pose: before + (target - before) * (1 - Math.cos(t * Math.PI)) / 2 };
+  return { i, title, hint, target, before, pose: before + (target - before) * (1 - Math.cos(t * Math.PI)) / 2 };
 }
 
 export function newBreak(routine, tracking) {

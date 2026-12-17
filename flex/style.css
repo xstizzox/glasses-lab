@@ -73,6 +73,24 @@ p {color:var(--quiet);font-size:1.06rem;line-height:1.26;text-wrap:balance}
 .exercise h2 {font-size:1.62rem}
 .exercise .details p {font-size:1.03rem}
 #signal {display:flex;align-items:center;justify-content:center;gap:.44rem;color:#cac3ff;font-size:.94rem}
+/* When the sensor is live the cue sits above a measured dial in place of
+   the paced illustration. The marker is always white, even outside green. */
+.live .green {color:#58f99c}
+.live .yellow {color:#ffcf51}
+.live .red {color:#ff6677}
+.exercise.live {grid-template-rows:2.08rem .29rem 3.48rem minmax(0,1fr) 1.98rem 2.85rem}
+.live .details {grid-row:3;gap:.16rem}
+.live #hint {color:#58f99c;font-weight:700}
+.live #guide {grid-template-rows:minmax(0,1fr) 1.64rem;gap:.35rem}
+.live .dial {overflow:hidden}
+.incline {display:flex;align-items:center;gap:.43rem;width:96%;font-weight:650;font-size:1.04rem}
+#incline-value {font-size:1.17rem;min-width:2.25em;text-align:left}
+.scale {display:flex;position:relative;gap:.16rem;flex:1;height:.45rem;margin:0 .32rem}
+.scale i {background:currentColor;border-radius:.1rem}
+#incline-pin {position:absolute;width:.35rem;height:1.15rem;top:50%;transform:translate(-50%,-50%);border-radius:.3rem;box-shadow:0 0 0 .11rem black;background:white}
+.limit {color:var(--quiet);font-size:.96rem}
+.live #signal {justify-content:space-between;margin:0 2%;color:var(--quiet);font-size:1rem}
+.live #signal strong {display:flex;align-items:center;gap:.34rem;font-size:1.17rem;letter-spacing:-.02em}
 .exercise .actions button {padding:0 .13rem;gap:.27rem}
 #log[aria-disabled=true] {color:var(--quiet)}
 #log .check {color:var(--lime)}
