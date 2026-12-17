@@ -1,7 +1,7 @@
 import { moves, routines, newBreak, nextStep, confirmStretch, cueFor, STEP_MS, clock, dayKey, weekKeys, recentDays, record } from './routine.js';
 import { requestMotion, watchMotion } from './motion.js';
-import { assess, createTracker, targetFor } from './tracker.js';
-import { mountGauge } from './gauge.js';
+import { assess, createTracker } from './tracker.js';
+import { mountCoach } from './coach.js';
 import { illustration } from './art.js';
 
 const root = document.querySelector('#app');
@@ -14,7 +14,6 @@ const symbols = {
   mute:'M3 9h4l5-4v14l-5-4H3ZM16 9l6 6m0-6-6 6',
   timer:'M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM10 2h4M12 14l3-4',
   motion:'M1 12h5l4-9 4 18 4-9h5', check:'M3 13l6 6L21 5',
-  alert:'M12 3 22 21H2ZM12 10v4m0 3v.1',
   again:'M4 10a8 8 0 1 1 2 8M3 4v7h7', home:'M3 11l9-8 9 8v10h-6v-7H9v7H3Z',
 };
 function icon(key) {
@@ -67,6 +66,7 @@ function stop() {
 }
 function draw(page, html, focus) {
   screen = page;
+  delete root.dataset.feedback;
   root.className = page;
   root.innerHTML = html;
   $(focus).focus({preventScroll:true});
@@ -108,7 +108,7 @@ function prepare() {
     </div>
     <div class="notice">${icon(hands ? 'timer' : 'motion')}<p>${hands
       ? 'Follow the timer. Pinch Log as you relax to confirm each stretch. Fingers are not tracked.'
-      : 'Keep the white marker in green. Yellow means adjust. Red means off target. Readings stay on this device.'}</p></div>
+      : 'Follow the arrows gently. Hold when you see the green check. On yellow or red, follow the new cue.'}</p></div>
     <div class="actions">
       ${hands?'':btn('track',icon('motion')+'Use motion','primary')}
       ${btn('timed',icon('timer')+(hands?'Begin · 20 sec':'Timer only'),hands?'primary':'')}
@@ -147,9 +147,12 @@ function play() {
       <h1>${moves[kind].title}</h1><strong id="clock"></strong></header>
     <div class="rail" aria-hidden="true">${s.steps.map(()=>'<i></i>').join('')}</div>
     <div id="guide" class="art"></div>
-    <div class="details" aria-live="polite"><h2 id="cue"></h2><p id="hint"></p></div>
+    <div class="details"><h2 id="cue" aria-live="polite"></h2><p id="hint"></p></div>
     <div id="signal"></div>
-    <div class="actions">${kind==='hands'?btn('log','Log'):''}${btn('pause',icon('pause')+'Pause')}${btn('skip',icon('next')+'Skip')}${btn('end',icon('end')+'Stop')}</div>`,kind==='hands'?'log':'pause');
+    <div class="actions">${kind==='hands'?btn('log','Log'):''}
+      ${btn('pause',icon('pause')+'<span>Pause</span>','','Pause')}
+      ${btn('skip',icon('next')+'<span>Skip</span>','','Skip')}
+      ${btn('end',icon('end')+'<span>Stop</span>','','Stop')}</div>`,kind==='hands'?'log':'pause');
   const bars = [...root.querySelectorAll('.rail i')];
   for (let i=0;i<s.index;i++) bars[i].style.setProperty('--progress',1);
   let cue = cueFor(kind,0);
@@ -166,7 +169,8 @@ function play() {
     });
   }
 
-  let previous = performance.now(), oldCue, oldPose, oldStatus, paintGauge;
+  let previous = performance.now(), oldCue, oldPose, oldStatus;
+  const coach = tracking && mountCoach(root,kind);
   // On resume the previous sensor reference is gone. Give the wearer a
   // moment to face forward or return the band to neutral before continuing.
   const resuming = tracking && s.ms > 0;
@@ -182,42 +186,30 @@ function play() {
     else if (!resuming) s.ms = Math.min(s.ms + elapsed, moves[kind].cues[1][0]*1000-1);
     if (s.ms >= STEP_MS) return advance(false);
     cue = cueFor(kind,settling ? 0 : s.ms);
-    const live = reading.status === 'ready';
-    if (cue.i !== oldCue || live !== Boolean(paintGauge)) {
-      if (oldCue !== undefined && cue.i !== oldCue) tone(cue.i % 2 ? 600 : 440);
-      const target = live && targetFor(kind,cue);
-      $('cue').textContent = live ? target.title : cue.title;
-      $('hint').textContent = live ? target.label : cue.hint;
-      root.classList.toggle('live',live);
-      paintGauge = live && mountGauge($('guide'),kind,target);
-      oldPose = undefined;
-      oldCue = cue.i;
-    }
-    if (live) {
-      const result = assess(kind,cue,reading);
-      paintGauge(result);
-      const count = s.returns[kind];
-      const status = result.level + result.message + count;
-      if (oldStatus !== status) {
-        const symbol = {green:'check',yellow:'motion',red:'alert'}[result.level];
-        $('signal').innerHTML = '<strong class="'+result.level+'">'+icon(symbol)+result.message+
-          '</strong><span>'+count+(count===1?' return':' returns')+'</span>';
-        oldStatus = status;
-      }
-    } else {
-      const pose = still ? cue.target : Math.round(cue.pose*50)/50;
-      if (pose !== oldPose) {
-        $('guide').innerHTML = illustration(kind,pose);
-        oldPose = pose;
-      }
-    }
+    if (oldCue !== undefined && cue.i !== oldCue) tone(cue.i % 2 ? 600 : 440);
+    oldCue = cue.i;
     bars[s.index].style.setProperty('--progress',s.ms / STEP_MS);
     const remain = clock(Math.ceil((STEP_MS - s.ms)/1000));
     if ($('clock').textContent !== remain) $('clock').textContent = remain;
-    if (live) return;
-    let status = {
-      timed: 'Timed cues', settling: 'Hold still · Finding centre…', unavailable: 'No signal · Timed cues',
-    }[reading.status];
+    if (coach && reading.status!=='unavailable') {
+      coach(cue,settling ? null : assess(kind,cue,reading),s.returns[kind]);
+      return;
+    }
+    if (oldStatus === undefined) {
+      root.classList.remove('coaching');
+      delete root.dataset.feedback;
+      delete $('guide').dataset.symbol;
+    }
+    if (oldStatus === undefined || $('cue').textContent !== cue.title) {
+      $('cue').textContent = cue.title;
+      $('hint').textContent = cue.hint;
+    }
+    const pose = still ? cue.target : Math.round(cue.pose*50)/50;
+    if (pose !== oldPose) {
+      $('guide').innerHTML = illustration(kind,pose);
+      oldPose = pose;
+    }
+    let status = reading.status === 'timed' ? 'Timed cues' : 'No signal · Timed cues';
     if (kind === 'hands') {
       const logged = s.confirmations.has(cue.i);
       const canLog = !logged && (cue.i === 2 || cue.i === 4);
@@ -233,7 +225,7 @@ function play() {
       }
     }
     if (status !== oldStatus) {
-      $('signal').innerHTML = icon(settling ? 'motion' : 'timer') + status;
+      $('signal').innerHTML = icon('timer') + status;
       oldStatus = status;
     }
   }
