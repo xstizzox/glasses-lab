@@ -73,30 +73,32 @@ p {color:var(--quiet);font-size:1.06rem;line-height:1.26;text-wrap:balance}
 .exercise h2 {font-size:1.62rem}
 .exercise .details p {font-size:1.03rem}
 #signal {display:flex;align-items:center;justify-content:center;gap:.44rem;color:#cac3ff;font-size:.94rem}
-/* Fill the display beyond the square content area too. Keep the centre
-   darker for contrast on the glasses, with no sudden full-bright flashes. */
+/* On the additive lens black adds no light. Only light up the area behind
+   the cue, with a transparent falloff to leave the surroundings visible. */
 #app.coaching {
-  isolation:isolate;grid-template-rows:1.75rem .18rem minmax(0,1fr) 4.65rem 2.6rem;
+  position:relative;isolation:isolate;grid-template-rows:1.75rem .18rem minmax(0,1fr) 4.65rem 2.6rem;
   padding:1.24rem 1.28rem;gap:.62rem;
 }
 .coaching::before {
-  content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
-  background-color:#483da4;
-  background-image:linear-gradient(180deg,#0007 0%,#0005 14%,transparent 35% 48%,#0005 70%,#0008 100%),
-    radial-gradient(ellipse 55% 60% at 50% 49%,#0007 0%,#0003 72%,transparent 100%);
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background-color:rgb(131 113 255 / 27%);
+  mask-image:radial-gradient(ellipse 50% 48% at 50% 48%,black 0%,#000e 36%,#0005 71%,transparent 100%);
 }
-.coaching[data-feedback="green"]::before {background-color:#00cf81}
-.coaching[data-feedback="yellow"]::before {background-color:#ffd000}
-.coaching[data-feedback="red"]::before {background-color:#ff304e}
+.coaching[data-feedback="green"]::before {background-color:rgb(0 255 145 / 34%)}
+.coaching[data-feedback="yellow"]::before {background-color:rgb(255 211 0 / 33%)}
+.coaching[data-feedback="red"]::before {background-color:rgb(255 32 69 / 39%)}
+.coaching[data-feedback="green"] {--accent:#65ffae}
+.coaching[data-feedback="yellow"] {--accent:#ffdb58}
+.coaching[data-feedback="red"] {--accent:#ff7587}
 .coaching header,.coaching #signal {grid-area:1/1}
 .coaching header h1,.coaching .ordinal {display:none}
 .coaching #clock {color:white;font-size:1.19rem;letter-spacing:-.03em}
 .coaching #signal {justify-self:start;gap:.65rem;color:white;font-size:1.1rem;letter-spacing:-.02em}
-.coaching #signal strong {font-weight:680}
+.coaching #signal strong {font-weight:680;color:var(--accent,white)}
 .coaching #signal,.coaching #clock,.coaching .details {text-shadow:0 .06rem .16rem #0003}
 #matches {font-size:.87rem;font-weight:700;letter-spacing:.03em;padding:.14rem .44rem;border-radius:1rem;background:#0003}
 .coaching .rail i {background:#fff4}
-.coaching .rail i::before {background:white}
+.coaching .rail i::before {background:var(--accent,white)}
 .coaching #guide {padding-top:.75rem}
 .coaching #guide svg {max-width:100%;overflow:visible;filter:drop-shadow(0 .26rem .3rem #0002)}
 .coaching .details {justify-content:flex-start;gap:.36rem}
@@ -110,21 +112,21 @@ p {color:var(--quiet);font-size:1.06rem;line-height:1.26;text-wrap:balance}
 .coaching .actions button:focus {color:white;background:#ffffff1a;border-color:#fff;outline:none}
 .coaching .actions button:hover {background:#0002}
 .coaching .actions button:active {background:#0005}
-.trails {opacity:.52}
+.turn-arrow {
+  height:100%;aspect-ratio:360 / 264;max-width:100%;
+  background:url('arrow.webp') no-repeat 0 0 / 500% 600%;
+}
+[data-symbol="right"] .turn-arrow {transform:scaleX(-1)}
 .wave,.confirm,.breathe {transform-origin:210px 132px}
 .balance,.roll {transform-origin:210px 150px}
 @media (prefers-reduced-motion:no-preference) {
  .coaching::before {transition:background-color .22s ease-out}
- .glide {animation:guide 1.24s cubic-bezier(.45,0,.2,1) infinite}
- .trails {animation:trail 1.24s ease-in-out infinite}
  .confirm {animation:pop .38s cubic-bezier(.2,.8,.2,1.35)}
  .tick {stroke-dasharray:1;animation:draw .32s ease-out}
  .wave {animation:ripple 1.65s ease-out infinite}
  .breathe {animation:breath 1.2s ease-in-out infinite alternate}
  .balance {animation:settle 1.45s ease-in-out infinite}
  .roll {animation:rock 1.65s ease-in-out infinite alternate}
- @keyframes guide {0%,100%{transform:translateX(9px)} 48%,65%{transform:translateX(-13px)}}
- @keyframes trail {0%,100%{opacity:.22;transform:translateX(-7px)} 36%,60%{opacity:.72;transform:translateX(9px)}}
  @keyframes pop {from{transform:scale(.78)} to{transform:scale(1)}}
  @keyframes draw {from{stroke-dashoffset:.92}to{stroke-dashoffset:0}}
  @keyframes ripple {from{transform:scale(.98);opacity:.45}to{transform:scale(1.34);opacity:0}}

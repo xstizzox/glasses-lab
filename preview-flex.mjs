@@ -19,7 +19,11 @@ function embed(tag, replacement) {
 }
 embed('<link rel="icon" href="icon.png">',
   '<link rel="icon" href="data:image/png;base64,' + await read('icon.png','base64') + '">');
-embed('<link rel="stylesheet" href="style.css">', '<style>' + await read('style.css') + '</style>');
+const css = await read('style.css');
+const arrow = 'data:image/webp;base64,' + await read('arrow.webp','base64');
+const embeddedCSS = css.replace(/url\(\s*(['"]?)arrow\.webp\1\s*\)/g, () => "url('" + arrow + "')");
+if (embeddedCSS === css) throw new Error('Missing arrow.webp reference in Flex styles');
+embed('<link rel="stylesheet" href="style.css">', '<style>' + embeddedCSS + '</style>');
 embed('<script type="module" src="app.js"></script>',
   '<script type="importmap">' + JSON.stringify({imports}) + '</script>\n' +
   '<script type="module">import "flex/app.js";</script>');

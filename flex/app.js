@@ -192,7 +192,7 @@ function play() {
     const remain = clock(Math.ceil((STEP_MS - s.ms)/1000));
     if ($('clock').textContent !== remain) $('clock').textContent = remain;
     if (coach && reading.status!=='unavailable') {
-      coach(cue,settling ? null : assess(kind,cue,reading),s.returns[kind]);
+      coach(cue,settling ? null : assess(kind,cue,reading),s.returns[kind],now);
       return;
     }
     if (oldStatus === undefined) {

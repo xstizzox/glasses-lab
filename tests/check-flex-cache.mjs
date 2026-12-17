@@ -10,10 +10,10 @@ import puppeteer from 'puppeteer-core';
 const root = new URL('../flex/', import.meta.url);
 const scope = '/glasses-lab/flex/';
 const modules = ['app.js', 'motion.js', 'routine.js', 'art.js', 'tracker.js', 'coach.js'];
-const assets = ['', 'index.html', 'style.css', ...modules, 'icon.png',
+const assets = ['', 'index.html', 'style.css', ...modules, 'arrow.webp', 'icon.png',
   '.well-known/icon.png', '.well-known/meta-wearables-manifest.json'];
 const types = {'.html':'text/html', '.css':'text/css', '.js':'text/javascript',
-  '.json':'application/json', '.png':'image/png'};
+  '.json':'application/json', '.png':'image/png', '.webp':'image/webp'};
 const files = new Map();
 for (const name of [...assets, 'sw.js']) {
   const file = name || 'index.html';
@@ -57,7 +57,7 @@ try {
     localStorage.setItem('calculator:state', 'preserve');
     await caches.open('calculator-v6');
     await caches.open('flex-other');
-    await caches.open('flex-v0');
+    await caches.open('flex-v3');
   });
   await page.goto(url);
   await visible();
@@ -70,7 +70,7 @@ try {
     return {scope:registration.scope, names, files:entries.map(r => r.url)};
   });
   assert.equal(installed.scope, url);
-  assert.ok(!installed.names.includes('flex-v0'));
+  assert.ok(!installed.names.includes('flex-v3'));
   assert.ok(installed.names.includes('calculator-v6') && installed.names.includes('flex-other'));
   assert.deepEqual(installed.files.sort(), assets.map(name => url + name).sort());
   console.log('PASS Flex caches only its own files and retains neighbouring caches.');
@@ -98,11 +98,17 @@ try {
   await visible();
   await page.evaluate(async names => {
     for (const name of names) await import(new URL(name, document.baseURI).href);
+    // A distinct request keeps a previously decoded CSS image from
+    // satisfying this check through Chrome's in-memory image cache.
+    const arrow = new Image();
+    arrow.src = 'arrow.webp?offline=1';
+    await arrow.decode();
   }, modules);
   for (const name of modules) assert.ok(served.has(url + name), 'Missing offline module ' + name);
+  assert.ok(served.has(url + 'arrow.webp?offline=1'), 'Missing offline arrow sprite');
   assert.equal(await page.evaluate(() => localStorage.getItem('calculator:state')), 'preserve');
   assert.deepEqual(errors, []);
-  console.log('PASS Offline launch loads all modules, shows buttons and keeps other app data.');
+  console.log('PASS Offline launch loads all modules, decodes the arrow, shows buttons and keeps other app data.');
 } finally {
   await browser?.close();
   server.close();

@@ -73,9 +73,9 @@ try {
       level:el.closest('#app').dataset.feedback, symbol:el.dataset.symbol,
       cue:document.getElementById('cue').textContent,
       graphic:el.querySelector('svg > *')?.classList[0],
-      // The path points left in local space. Check the rendered transform,
-      // including animation, rather than relying on the symbol name alone.
-      axis:Math.sign(el.querySelector('.glide')?.getScreenCTM().a || 0),
+      // The model faces left. Ensure a right turn actually mirrors the sheet.
+      axis:el.querySelector('.turn-arrow')
+        ? Math.sign(new DOMMatrixReadOnly(getComputedStyle(el.firstElementChild).transform.replace('none','')).a) : 0,
     }));
     assert.equal(current.level,level);
     assert.equal(current.symbol,symbol);
@@ -89,11 +89,13 @@ try {
   // Sample the painted background in reduced-motion mode so the previous
   // cue's colour can't be visible halfway through a CSS transition.
   const background=async level=>{
-    const colour=await page.$eval('#app',el=>{
+    const [colour,mask]=await page.$eval('#app',el=>{
       const style=getComputedStyle(el,'::before');
-      return style.backgroundColor.match(/\d+/g).map(Number);
+      return [style.backgroundColor.match(/[\d.]+/g).map(Number),style.maskImage];
     });
-    const [r,g,b]=colour;
+    const [r,g,b,alpha]=colour;
+    assert.ok(alpha>0 && alpha<=.4,'The status colour should leave the scene visible');
+    assert.match(mask,/radial-gradient.*0\) 100%/);
     const hue=g>r && g>b ? 'green' : r>b && g>=r*.6 && g>b ? 'yellow' : r>b && r>g ? 'red' : 'other';
     assert.equal(hue,level);
   };
@@ -108,13 +110,13 @@ try {
     }).map(el=>[el.id||el.className||el.tagName,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]));
     assert.deepEqual(overflow,[],await state()+': '+JSON.stringify(overflow));
     const collisions = await page.evaluate(()=>{
-      const boxes=[...document.querySelectorAll('button,h1,h2,p,.exercise:not(.coaching) #signal,.coaching #signal strong,#matches,.coaching #clock,.coaching #guide svg')]
+      const boxes=[...document.querySelectorAll('button,h1,h2,p,.exercise:not(.coaching) #signal,.coaching #signal strong,#matches,.coaching #clock,.coaching #guide > *')]
         .filter(el=>el.getClientRects().length).map(e=>e.getBoundingClientRect());
       return boxes.some((r,i)=>boxes.slice(i+1).some(s=>s.top<r.bottom-1&&s.bottom>r.top+1&&s.left<r.right-1&&s.right>r.left+1));
     });
     assert.equal(collisions,false,await state()+' has overlapping text or buttons');
     if(await page.$('.coaching')){
-      const visible=await page.evaluate(()=>['#guide svg','#cue','#hint','#pause','#skip','#end'].every(selector=>{
+      const visible=await page.evaluate(()=>['#guide > *','#cue','#hint','#pause','#skip','#end'].every(selector=>{
         const el=document.querySelector(selector);
         const r=el.getBoundingClientRect();
         return r.width>0 && r.height>0 && getComputedStyle(el).visibility==='visible';
@@ -226,11 +228,11 @@ try {
     await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:size===360?'reduce':'no-preference'}]);
     await choose('start');await choose('track');await advance(3200,0);
     await advance(3600,-17);await feedback('red','left',/left/i);await fit();
-    if(size===360){
-      await background('red');
-      assert.equal(await page.$eval('.glide',el=>el.getAnimations().length),0);
-    }
+    if(size===360)await background('red');
+    const pose=()=>page.$eval('.turn-arrow',el=>getComputedStyle(el).backgroundPosition);
+    const before=await pose();
     await advance(400,-17);await feedback('red','left',/left/i);
+    assert.equal(before===await pose(),size===360,'Only reduced motion should hold a fixed pose');
     await advance(3200,0);assert.equal(await text('matches'),'0/2');await fit();
     if(size===360) await background('green');
     await advance(800,0);await feedback('yellow','right',/right/i);await fit();

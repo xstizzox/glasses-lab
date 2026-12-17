@@ -24,15 +24,24 @@ export function instruction(kind,cue,state) {
   return [side,(returning?'Ease ':'Turn ')+side,status];
 }
 
-// The mirror transform lives on a separate group from the moving arrow.
-// Motion is decorative: the static frame has the same meaning.
-const arrow = `
-  <g class="glide">
-    <g class="trails" stroke-width="15">
-      <path d="M259 82h76"/><path d="M347 132h30"/><path d="M259 182h76"/>
-    </g>
-    <path d="M151 40 56 132l95 92M64 132h226" stroke-width="45"/>
-  </g>`;
+// Thirty pre-rendered Blender poses around the shaft. Play them forwards
+// and backwards on the existing 40 ms coach clock. Mirroring is independent
+// of rotation so the point stays facing the requested direction throughout.
+let sheet;
+function preloadArrow() {
+  // File previews already have the full sheet embedded in their stylesheet.
+  if (sheet || location.protocol === 'file:') return;
+  sheet = new Image();
+  sheet.src = 'arrow.webp';
+}
+function poseAt(ms) {
+  const phase = (Math.floor(ms/40) + 7) % 58;
+  const frame = phase <= 29 ? phase : 58-phase;
+  return (frame%5)*25+'% '+Math.floor(frame/5)*20+'%';
+}
+
+// Use a simple pointed silhouette if the image is still loading or offline.
+const arrow = '<path d="M151 40 56 132l95 92M64 132h256" stroke-width="45"/>';
 const graphics = {
   left: arrow,
   right: '<g transform="translate(420 0) scale(-1 1)">'+arrow+'</g>',
@@ -62,22 +71,33 @@ const graphics = {
 
 export function mountCoach(root,kind) {
   const head = kind === 'head';
+  if (head) preloadArrow();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const guide=root.querySelector('#guide'), title=root.querySelector('#cue');
   const status=root.querySelector('#signal'), hint=root.querySelector('#hint');
   root.classList.add('coaching');
   status.innerHTML='<strong></strong><span id="matches"></span>';
   const label=status.firstElementChild, matches=status.lastElementChild;
-  let lastSymbol;
-  return (cue,result,count)=>{
+  let lastSymbol, sprite, started;
+  return (cue,result,count,now)=>{
     const [symbol,action,message] = result ? instruction(kind,cue,result)
       : ['settle',head?'Face forward':'Thumb up','Finding centre'];
     const colour = result?.level || 'waiting';
     if (root.dataset.feedback !== colour) root.dataset.feedback = colour;
-    if (lastSymbol !== symbol) {
+    const showArrow = (symbol==='left' || symbol==='right') && (!sheet || sheet.naturalWidth>0);
+    if (lastSymbol !== symbol || showArrow !== Boolean(sprite)) {
       guide.dataset.symbol = symbol;
-      guide.innerHTML = '<svg aria-hidden="true" viewBox="0 0 420 264" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round">'+graphics[symbol]+'</svg>';
+      if (showArrow) {
+        guide.innerHTML = '<div class="turn-arrow" aria-hidden="true"></div>';
+        sprite=guide.firstElementChild;
+        started=now;
+      } else {
+        sprite=null;
+        guide.innerHTML = '<svg aria-hidden="true" viewBox="0 0 420 264" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round">'+graphics[symbol]+'</svg>';
+      }
       lastSymbol=symbol;
     }
+    if (sprite) sprite.style.backgroundPosition=poseAt(reduced.matches ? 0 : now-started);
     let detail = head ? 'Hold still for a moment' : 'Hold your forearm level';
     if (result) {
       const {degrees,tilt}=result;
@@ -88,7 +108,7 @@ export function mountCoach(root,kind) {
     if (label.textContent!==message) label.textContent=message;
     if (hint.textContent!==detail) hint.textContent=detail;
     if (matches.textContent!==count+'/2') {
-      if (matches.textContent && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (matches.textContent && !reduced.matches) {
         matches.animate?.([{transform:'scale(1)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],340);
       }
       matches.textContent=count+'/2';
